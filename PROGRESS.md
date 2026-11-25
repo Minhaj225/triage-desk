@@ -28,7 +28,24 @@ Updated: 2026-11-25
     revocation); admin user management endpoints.
   - `scripts/create_admin.py`.
   - Tests: password hashing, JWT expiry, login success/failure, inactive user,
-    RBAC matrix, API key lifecycle, users CRUD, migration up/down.
+    RBAC matrix, API key lifecycle, users CRUD, DB constraints and pgvector.
+
+## Verification (2026-11-25)
+
+- `make up`: `db` and `redis` reached healthy (Compose run through rootless
+  Podman's Docker-compatible API because this machine has no Docker daemon).
+- `make check`: ruff, ruff-format, mypy, 73 pytest tests at 97.64% coverage,
+  frontend ESLint, `tsc --noEmit` and Vite production build.
+- Alembic: `upgrade head` on an empty database, `downgrade base` (tables and
+  `vector` extension removed), `upgrade head` again; `make migrate` also checked
+  against the host-reachable database.
+- `scripts/create_admin.py`: create succeeds, a duplicate without `--update`
+  exits 1, and `--update` resets the password while preserving the display name
+  when `--name` is omitted.
+- Live HTTP smoke test: `/healthz` 200; anonymous admin endpoint 401; login
+  returns a JWT; `/auth/me`; API-key create (full key shown once), list by
+  prefix, revoke; wrong password returns the 401 error envelope.
+- Commits: Phase 0 `71e46ed`, Phase 1 `630dc38`.
 
 ## In progress
 

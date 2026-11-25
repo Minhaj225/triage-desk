@@ -113,3 +113,20 @@ hex is generated. The ID is bound to structlog context and returned in the heade
 **Alternatives.** FastAPI's default `{"detail": ...}` (inconsistent across error
 types); echoing arbitrary client request IDs (log injection); including exception
 messages in 500s (information leak).
+
+## 0008 — Admin bootstrap and partial-update semantics
+
+**Context.** Phase 1 needs a repeatable way to create the first admin, and
+`PATCH /users/{id}` has optional fields whose columns are `NOT NULL`.
+
+**Decision.** `scripts/create_admin.py` creates only by default and refuses an
+existing email; `--update` explicitly resets the password, promotes the user to
+an active admin and only changes the display name when `--name` is supplied.
+`PATCH /users/{id}` excludes explicit JSON `null` values, so null and omission
+both mean "leave unchanged" (clearing a non-nullable field would otherwise fail
+with a database error). API-key lookup by prefix uses its own index
+(`ix_api_keys_key_prefix`).
+
+**Alternatives.** Upserting on every run (silently resets credentials); treating
+null as a clear operation (impossible for these columns); requiring clients to
+omit fields instead of allowing null (less forgiving, same effect).
