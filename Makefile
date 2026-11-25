@@ -1,0 +1,88 @@
+SHELL := /bin/bash
+.DEFAULT_GOAL := help
+
+COMPOSE ?= docker compose
+BACKEND_DIR := backend
+FRONTEND_DIR := frontend
+VENV := $(CURDIR)/$(BACKEND_DIR)/.venv
+BIN := $(VENV)/bin
+PYTHON ?= python3.12
+
+# Host-side commands reach services through published ports. Containers get
+# their own DATABASE_URL/REDIS_URL from Compose in later phases.
+HOST_DATABASE_URL ?= postgresql+psycopg://triage:triage@localhost:5432/triagedesk
+HOST_REDIS_URL ?= redis://localhost:6379/0
+
+.PHONY: help install env up down migrate seed train eval test lint typecheck \
+	web-build check dev-api dev-worker dev-web loadtest chaos
+
+help: ## Show available targets
+	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
+		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
+
+env: ## Create .env from .env.example if missing
+	@test -f .env || (cp .env.example .env && echo "created .env from .env.example")
+
+install: ## Install backend and frontend dependencies
+	$(PYTHON) -m venv $(VENV)
+	$(BIN)/pip install --upgrade pip
+	$(BIN)/pip install -e "$(BACKEND_DIR)[dev]"
+	cd $(FRONTEND_DIR) && npm install
+	$(BIN)/pre-commit install
+
+up: ## Start Postgres (pgvector) and Redis
+	$(COMPOSE) up -d db redis
+
+down: ## Stop and remove the Compose services
+	$(COMPOSE) down
+
+migrate: ## Apply Alembic migrations to the host-reachable database
+	cd $(BACKEND_DIR) && DATABASE_URL="$(HOST_DATABASE_URL)" $(BIN)/alembic upgrade head
+
+seed: ## Submit demo tickets (Phase 5)
+	@echo "make seed is implemented in Phase 5 (scripts/seed_demo.py)." >&2
+	@exit 1
+
+train: ## Train the classifier (Phase 3)
+	@echo "make train is implemented in Phase 3 (ml/train.py)." >&2
+	@exit 1
+
+eval: ## Evaluate classifier and dedupe (Phase 3)
+	@echo "make eval is implemented in Phase 3 (ml/evaluate.py, ml/evaluate_dedupe.py)." >&2
+	@exit 1
+
+test: ## Run backend tests
+	cd $(BACKEND_DIR) && $(BIN)/pytest
+
+lint: ## Lint backend and frontend
+	cd $(BACKEND_DIR) && $(BIN)/ruff check .
+	cd $(BACKEND_DIR) && $(BIN)/ruff format --check .
+	cd $(FRONTEND_DIR) && npm run lint
+
+typecheck: ## Typecheck backend and frontend
+	cd $(BACKEND_DIR) && $(BIN)/mypy app scripts
+	cd $(FRONTEND_DIR) && npm run typecheck
+
+web-build: ## Build the frontend
+	cd $(FRONTEND_DIR) && npm run build
+
+check: lint typecheck test web-build ## Run the full local quality gate
+
+dev-api: ## Run the API on the host with reload
+	cd $(BACKEND_DIR) && DATABASE_URL="$(HOST_DATABASE_URL)" REDIS_URL="$(HOST_REDIS_URL)" \
+		$(BIN)/uvicorn app.main:app --reload --port 8000
+
+dev-worker: ## Run a Celery worker on the host (Phase 2)
+	@echo "make dev-worker is implemented in Phase 2 (workers/celery_app.py)." >&2
+	@exit 1
+
+dev-web: ## Run the frontend dev server
+	cd $(FRONTEND_DIR) && npm run dev
+
+loadtest: ## Run the ingest load test (Phase 7)
+	@echo "make loadtest is implemented in Phase 7 (scripts/loadtest.py)." >&2
+	@exit 1
+
+chaos: ## Run the worker crash test (Phase 7)
+	@echo "make chaos is implemented in Phase 7 (scripts/chaos_test.py)." >&2
+	@exit 1
