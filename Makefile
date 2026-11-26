@@ -43,13 +43,12 @@ seed: ## Submit demo tickets (Phase 5)
 	@echo "make seed is implemented in Phase 5 (scripts/seed_demo.py)." >&2
 	@exit 1
 
-train: ## Train the classifier (Phase 3)
-	@echo "make train is implemented in Phase 3 (ml/train.py)." >&2
-	@exit 1
+train: ## Train the classifier and write the committed artifact
+	cd $(BACKEND_DIR) && $(BIN)/python -m ml.train
 
-eval: ## Evaluate classifier and dedupe (Phase 3)
-	@echo "make eval is implemented in Phase 3 (ml/evaluate.py, ml/evaluate_dedupe.py)." >&2
-	@exit 1
+eval: ## Evaluate classifier and dedupe, writing docs/eval.md
+	cd $(BACKEND_DIR) && $(BIN)/python -m ml.evaluate
+	cd $(BACKEND_DIR) && $(BIN)/python -m ml.evaluate_dedupe
 
 test: ## Run backend tests
 	cd $(BACKEND_DIR) && $(BIN)/pytest
@@ -60,7 +59,7 @@ lint: ## Lint backend and frontend
 	cd $(FRONTEND_DIR) && npm run lint
 
 typecheck: ## Typecheck backend and frontend
-	cd $(BACKEND_DIR) && $(BIN)/mypy app scripts
+	cd $(BACKEND_DIR) && $(BIN)/mypy app scripts ml
 	cd $(FRONTEND_DIR) && npm run typecheck
 
 web-build: ## Build the frontend

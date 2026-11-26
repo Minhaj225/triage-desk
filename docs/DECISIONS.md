@@ -130,3 +130,77 @@ with a database error). API-key lookup by prefix uses its own index
 **Alternatives.** Upserting on every run (silently resets credentials); treating
 null as a clear operation (impossible for these columns); requiring clients to
 omit fields instead of allowing null (less forgiving, same effect).
+
+## 0009 — Intake idempotency and behaviour during a Redis outage
+
+**Context.** Phase 2 requires both `(source, external_id)` and an
+`Idempotency-Key` header, but the Part 4 DDL has no column or index for the
+latter. It also requires ingest to keep returning 202 while Redis is stopped, and
+the sweeper to recover the backlog once it returns.
+
+**Decision.** Add a nullable `tickets.idempotency_key` plus a partial unique
+index on `(source, idempotency_key)` in migration `0002`. A repeated key returns
+the original ticket with 200; payloads are *not* compared because storing a
+request hash is out of scope for this phase. Redis rate limiting fails open on a
+`RedisError` and is bounded by a 0.5 s timeout in a worker thread, so a slow DNS
+lookup cannot hold the request open. Enqueue happens after the response is ready
+(FastAPI `BackgroundTasks`) and is fail-soft; the Celery producer disables its
+retries so an unreachable broker fails fast. Tickets left `pending` are picked up
+by `sweep_stuck_tickets`.
+
+**Alternatives.** Keeping idempotency keys only in Redis (not transactional with
+the insert, lost on flush); comparing request bodies on repeats (needs another
+column and an explicit conflict response, not required here); enqueuing
+synchronously before returning (broker latency becomes ingest latency); letting
+redis-py's default three retries run (observed 8 s stalls with the broker down).
+
+## 0010 — ML data source: synthetic generator instead of Bitext
+
+**Context.** Part 6.3 prefers a public dataset when its labels map cleanly onto
+the fixed taxonomy. The Bitext customer-support dataset was checked: it is
+licensed CDLA-Sharing-1.0 and has 27 intents in 11 categories. Mapping it would
+cover billing (PAYMENT, INVOICE, ORDER, CANCELLATION_FEE), refund (REFUND) and
+part of account_access (ACCOUNT), but it has no intent for outage, bug_report,
+feature_request or how_to. CONTACT, FEEDBACK, DELIVERY, NEWSLETTER,
+SHIPPING_ADDRESS and similar intents would all collapse into `other`, so four
+required classes would be empty and `other` would dominate.
+
+**Decision.** Use Option B: the deterministic template generator in
+`ml/prepare_data.py`. It produces 230 examples per class (1,840 total) with
+typos, casing/punctuation noise, prefixes/suffixes and deliberate hard negatives
+(billing vs refund, outage vs bug_report, how_to vs feature_request). Splits are
+stratified 70/15/15 with a fixed seed and exact-text de-duplication across
+train/validation/test. The mapping that was considered is kept in
+`ml/taxonomy.py` for audit. The synthetic nature is disclosed in
+`docs/eval.md`, the README and the artifact metadata; no result is presented as
+real-world accuracy.
+
+**Alternatives.** Bitext with four classes dropped (changes the product
+taxonomy); Bitext with merged classes (ambiguous labels, skewed distribution); a
+hybrid of Bitext plus hand-written examples (still needs synthetic data for half
+the taxonomy and makes provenance harder to explain).
+
+## 0011 — Classifier artifact, confidence and dedupe thresholds
+
+**Context.** Phase 3 must select `CLASSIFIER_MIN_CONFIDENCE` on validation, save
+a small committed artifact, and choose `DEDUPE_THRESHOLD` from a labelled-pair
+sweep while favouring precision.
+
+**Decision.** Embed with `BAAI/bge-small-en-v1.5` (384 dimensions, ONNX via
+fastembed) and fit `LogisticRegression(class_weight="balanced")` on the training
+split. The confidence threshold maximises validation macro-F1 subject to at
+least 75% coverage; predictions below it fall back to `other`. That selected
+0.39, and the test split was scored once (`macro-F1 0.9929` on synthetic data).
+The 14 KB `classifier-v1.joblib` and `metadata.json` (taxonomy, model name,
+metrics, git SHA, timestamp) are committed so serving needs no training step.
+`git_sha` records `HEAD` when training ran, which is the parent of the commit
+that adds the artifact (a commit cannot contain its own hash); retrain after a
+checkout if byte-exact provenance matters.
+The dedupe sweep over 120 labelled pairs selected 0.81: it is the highest-recall
+threshold with precision >= 95% (precision 0.968, recall 0.500, one false
+positive). The 0.50 recall is the deliberate cost of avoiding wrong merges;
+re-tune on real duplicate pairs before relying on it.
+
+**Alternatives.** Keeping the previous 0.55/0.88 defaults (not data-driven);
+maximising dedupe F1 (about 0.70, but with 12 false positives — a wrong merge is
+worse than a missed duplicate); training a transformer (explicitly a non-goal).

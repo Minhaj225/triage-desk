@@ -5,10 +5,10 @@ pool categorises them, sets an explainable priority, detects semantic duplicates
 assigns the least-loaded qualified agent and starts an SLA clock. Agents work the
 queue from a React dashboard.
 
-**Status:** under construction. Phase 0 (scaffold and tooling) and Phase 1 (data
-layer and auth) are complete; the ticket pipeline arrives in later phases. Progress
-and known issues live in [PROGRESS.md](PROGRESS.md); design decisions are recorded
-in [docs/DECISIONS.md](docs/DECISIONS.md).
+**Status:** under construction. Phases 0–3 are complete (scaffold, data layer and
+auth, async ingestion/queue, ML classifier); the full triage pipeline arrives in
+Phase 4. Progress and known issues live in [PROGRESS.md](PROGRESS.md); design
+decisions are recorded in [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Stack
 
@@ -57,15 +57,33 @@ instead (see `.env.example`).
 | DELETE | `/api/v1/api-keys/{id}` | admin JWT | Revoke a key |
 | GET/POST | `/api/v1/users` | admin JWT | List / create users |
 | PATCH | `/api/v1/users/{id}` | admin JWT | Update role, skills, active flag, password |
+| POST | `/api/v1/tickets` | API key | Ingest a ticket (202; idempotent repeats return 200) |
+| POST | `/api/v1/webhooks/generic` | HMAC | Ingest from a signed webhook |
 
 Errors use a single envelope: `{"error": {"code", "message", "details"}}`.
+
+## ML classifier (Phase 3)
+
+The classifier maps a ticket to the eight categories in `backend/ml/taxonomy.py`
+using `bge-small-en-v1.5` embeddings and logistic regression.
+
+```bash
+make train   # writes backend/ml/models/classifier-v1.joblib + metadata.json
+make eval    # writes docs/eval.md and docs/confusion-matrix.png
+```
+
+**The training data is synthetic** (`backend/ml/prepare_data.py`, Option B in the
+plan): the Bitext dataset does not cover outage, bug_report, feature_request or
+how_to, so it was rejected. Metrics in [docs/eval.md](docs/eval.md) are therefore
+not real-world accuracy. The artifact is committed so serving needs no training
+step; the first embedder start downloads the model (~20 s with a cold cache).
 
 ## Layout
 
 ```
 backend/    FastAPI app, models, services, workers, Alembic, ML, scripts, tests
 frontend/   Vite + React + TypeScript + Tailwind
-docs/       decisions, architecture (later), evaluation (later)
+docs/       decisions, architecture (later), evaluation, screenshots (later)
 ```
 
 ## Licence

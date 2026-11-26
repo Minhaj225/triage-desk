@@ -38,6 +38,7 @@ dev = [
   "mypy>=1.13,<2",
   "pre-commit>=4,<5",
   "factory-boy>=3.3,<4",
+  "matplotlib>=3.9,<4",
 ]
 
 [tool.hatch.build.targets.wheel]
@@ -54,7 +55,7 @@ select = ["E", "F", "I", "B", "UP"]
 [tool.mypy]
 python_version = "3.12"
 mypy_path = "."
-files = ["app", "scripts"]
+files = ["app", "scripts", "ml"]
 check_untyped_defs = true
 disallow_untyped_defs = true
 warn_unused_ignores = true

@@ -11,6 +11,7 @@ ENV PATH="/opt/venv/bin:$PATH"
 WORKDIR /build
 COPY pyproject.toml ./
 COPY app ./app
+COPY ml ./ml
 COPY alembic ./alembic
 COPY alembic.ini ./
 COPY scripts ./scripts
@@ -26,6 +27,7 @@ RUN useradd --create-home --uid 10001 appuser
 
 WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
+COPY --from=builder /build/ml ./ml
 COPY --from=builder /build/alembic ./alembic
 COPY --from=builder /build/alembic.ini ./alembic.ini
 COPY --from=builder /build/scripts ./scripts

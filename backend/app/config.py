@@ -37,8 +37,8 @@ class Settings(BaseSettings):
 
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     classifier_path: str = "ml/models/classifier-v1.joblib"
-    classifier_min_confidence: float = 0.55
-    dedupe_threshold: float = 0.88
+    classifier_min_confidence: float = 0.39
+    dedupe_threshold: float = 0.81
     dedupe_window_days: int = 30
 
     sla_p1_minutes: int = 60

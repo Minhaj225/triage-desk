@@ -1,0 +1,120 @@
+{"text_a": "How do I connect Slack?", "text_b": "How do I enable two-factor auth?", "label": 0}
+{"text_a": "We need a data processing agreement", "text_b": "What is the address of your office?", "label": 0}
+{"text_a": "Please refund the duplciate charge", "text_b": "I need the extra payment returned", "label": 1}
+{"text_a": "Emails are not sending", "text_b": "No notification emails are going out", "label": 1}
+{"text_a": "Where is my refund?", "text_b": "I want a refund for the annual plan", "label": 0}
+{"text_a": "How do I export my data?", "text_b": "Where is the export option?", "label": 1}
+{"text_a": "How do I connect Slack?", "text_b": "Where do I set up the Slack app?", "label": 1}
+{"text_a": "I need an invoice breakdown", "text_b": "The invoice was issued in the wrong currency", "label": 0}
+{"text_a": "The price on the website differs from my bill", "text_b": "I was charged after cancelling", "label": 0}
+{"text_a": "The exprot button does not work", "text_b": "Clicking export does nothing", "label": 1}
+{"text_a": "Cancel and refund the remaniing months", "text_b": "I want the rest of the contract refunded after cancellation", "label": 1}
+{"text_a": "How do I import a CSV?", "text_b": "How do I configure SAML?", "label": 0}
+{"text_a": "Login is down for the whole team", "text_b": "File storage is unavailable", "label": 0}
+{"text_a": "Everything is down", "text_b": "Emails are not sending", "label": 0}
+{"text_a": "The app crashes when I open long tickets", "text_b": "The app closes when I open a ticket with many replies", "label": 1}
+{"text_a": "The app crashes when I open long tickets", "text_b": "The app closes when I open a ticket with many replies", "label": 1}
+{"text_a": "The API is timing out everywhere", "text_b": "All API requests time out", "label": 1}
+{"text_a": "Login is down for the whole team", "text_b": "Nobody on the team can sign in", "label": 1}
+{"text_a": "We get 502 errors for all users", "text_b": "The API is timing out everywhere", "label": 0}
+{"text_a": "I would like to speak to sales", "text_b": "Is there a community forum?", "label": 0}
+{"text_a": "Scheduled email reports would help", "text_b": "We want a public status page", "label": 0}
+{"text_a": "How do I export tickets?", "text_b": "How do I find the audit log?", "label": 0}
+{"text_a": "The export downloads an error", "text_b": "The upload never finishes", "label": 0}
+{"text_a": "My invoice is $120 but should be $99", "text_b": "The bill shows the wrong amount for my plan", "label": 1}
+{"text_a": "The invoice shows a late fee", "text_b": "The discount code was not applied", "label": 0}
+{"text_a": "The 2FA code is not arriving", "text_b": "The two-factor SMS never arrives", "label": 1}
+{"text_a": "My account is locked after failed attempts", "text_b": "I am locked out for too many login attempts", "label": 1}
+{"text_a": "The search cluster is down", "text_b": "The database connection pool is exhausted", "label": 0}
+{"text_a": "The 2FA code is not arriving", "text_b": "The two-factor SMS never arrives", "label": 1}
+{"text_a": "SSO login keeps looping", "text_b": "Signing in with SSO redirects me back to login", "label": 1}
+{"text_a": "I was charged twice for March", "text_b": "There are two charges on my card for the same invoice", "label": 1}
+{"text_a": "File uploads fail every time", "text_b": "Notifications are duplicated", "label": 0}
+{"text_a": "There is an outage in the EU region", "text_b": "Webhooks have not been delivered", "label": 0}
+{"text_a": "Refund the unused seats", "text_b": "Refund the onboarding fee", "label": 0}
+{"text_a": "The password reset email is missing", "text_b": "The login page hangs after entering my email", "label": 0}
+{"text_a": "Search returns nothing", "text_b": "Search finds no tickets even for words that exist", "label": 1}
+{"text_a": "The invoice has the wrong VAT number", "text_b": "Our VAT ID is incorrect on the invoice", "label": 1}
+{"text_a": "MY INVOICE IS $120 BUT SHOULD BE $99", "text_b": "The bill shows the wrong amount for my plan", "label": 1}
+{"text_a": "Everything is down", "text_b": "The whole platform is unavailable", "label": 1}
+{"text_a": "I cannot log in on mobile", "text_b": "The 2FA SMS is delayed", "label": 0}
+{"text_a": "SSO works for admins only", "text_b": "The account is disabled without warning", "label": 0}
+{"text_a": "I need bulk assign for tickets", "text_b": "We need custom fields on tickets", "label": 0}
+{"text_a": "How do I change my plan?", "text_b": "Where can I upgrade the plan?", "label": 1}
+{"text_a": "The refund has not arrived", "text_b": "The refund went to the wrong card", "label": 0}
+{"text_a": "The dashboard shows a 500 error", "text_b": "The CSV download fails", "label": 0}
+{"text_a": "I was charged twice for March", "text_b": "I need an invoice breakdown", "label": 0}
+{"text_a": "I need bulk assign for tickets", "text_b": "Let us assign many tickets at once", "label": 1}
+{"text_a": "I was charged after cancelling", "text_b": "The card was billed even though I cancelled", "label": 1}
+{"text_a": "I was charged twice for March", "text_b": "The invoice has the wrong VAT number", "label": 0}
+{"text_a": "Please add dark mode", "text_b": "It would be great to have a dark theme", "label": 1}
+{"text_a": "Search finds nothing", "text_b": "The date picker is unusable", "label": 0}
+{"text_a": "Where is my refund?", "text_b": "What does the refund policy say?", "label": 0}
+{"text_a": "Do you offer a nonprofit discount?", "text_b": "Is there a discount for charities?", "label": 1}
+{"text_a": "The bill shows the wrong plan price", "text_b": "My card was charged after cancellation", "label": 0}
+{"text_a": "I was charged after cancelling", "text_b": "The card was billed even though I cancelled", "label": 1}
+{"text_a": "Why did the price go up this month", "text_b": "My monthly bill increased without any notice", "label": 1}
+{"text_a": "Why did the price go up this month?", "text_b": "My monthly bill increased without any notice", "label": 1}
+{"text_a": "How do I export my data?", "text_b": "How do I invite a teammate?", "label": 0}
+{"text_a": "Do you offer a nonprofit discount?", "text_b": "I have a press enquiry", "label": 0}
+{"text_a": "Please refund the duplicate charge", "text_b": "Refund the two seats we did not use", "label": 0}
+{"text_a": "Add a webhook for status changes", "text_b": "Notify our system whenever a ticket status changes", "label": 1}
+{"text_a": "CAN I GET A PARTIAL REFUND FOR UNUSED SEATS?", "text_b": "Refund the two seats we did not use", "label": 1}
+{"text_a": "How do I archive a board?", "text_b": "How do I change notification settings?", "label": 0}
+{"text_a": "Refund the duplicate payment", "text_b": "Cancel and refund the remaining months", "label": 0}
+{"text_a": "The discount was not applied", "text_b": "There is an unexpected charge on my card", "label": 0}
+{"text_a": "Cancel and refund the remaining months", "text_b": "I want the rest of the contract refunded after cancellation", "label": 1}
+{"text_a": "I have a press enquiry", "text_b": "A journalist is looking for a comment", "label": 1}
+{"text_a": "My chagnes are not being saved", "text_b": "Edits disappear after I refresh", "label": 1}
+{"text_a": "The invioce has the wrong VAT number", "text_b": "Our VAT ID is incorrect on the invoice", "label": 1}
+{"text_a": "Add Spanish language support", "text_b": "Add Excel export", "label": 0}
+{"text_a": "I want a refund for the annual plan", "text_b": "Refund the failed upgrade charge", "label": 0}
+{"text_a": "The mobile app crashes on startup", "text_b": "My edits are not being saved", "label": 0}
+{"text_a": "Can't log in after resetting my password", "text_b": "The new password is rejected at sign in", "label": 1}
+{"text_a": "The export button does not work", "text_b": "Search returns nothing", "label": 0}
+{"text_a": "Where can I read the cookie policy?", "text_b": "The colour contrast is hard to read", "label": 0}
+{"text_a": "We get 502 errors for all users", "text_b": "Everyone sees a bad gateway error", "label": 1}
+{"text_a": "Are you hiring?", "text_b": "Do you have open roles in support?", "label": 1}
+{"text_a": "Hi, Where is my refund?", "text_b": "The refund has not arrived on my statement", "label": 1}
+{"text_a": "CSV exprot fails with an error", "text_b": "Downloading the CSV returns an error file", "label": 1}
+{"text_a": "Please send your security questionnaire", "text_b": "Are you hiring?", "label": 0}
+{"text_a": "SEARCH RETURNS NOTHING", "text_b": "Search finds no tickets even for words that exist", "label": 1}
+{"text_a": "Hi, I was charged twice for March", "text_b": "There are two charges on my card for the same invoice", "label": 1}
+{"text_a": "SSO LOGIN KEEPS LOOPING", "text_b": "Signing in with SSO redirects me back to login", "label": 1}
+{"text_a": "Can I get a partial refund?", "text_b": "The refund went to the wrong card", "label": 0}
+{"text_a": "There is an unexpected $12 charge", "text_b": "The purchase order number is missing from the invoice", "label": 0}
+{"text_a": "How do I invite a teammate?", "text_b": "What are the steps for adding a new agent?", "label": 1}
+{"text_a": "The filter resets after refresh", "text_b": "The totals in the report are wrong", "label": 0}
+{"text_a": "Add custom fields", "text_b": "Add a public status page", "label": 0}
+{"text_a": "SSO login keeps looping", "text_b": "I cannot accept the team invitation", "label": 0}
+{"text_a": "Can I get a partial refund for unused seats?", "text_b": "Refund the two seats we did not use", "label": 1}
+{"text_a": "I cannot log in at all", "text_b": "The 2FA code is not arriving", "label": 0}
+{"text_a": "My account is locked after failed attempts", "text_b": "I am locked out for too many login attempts", "label": 1}
+{"text_a": "I want a refnud for the annual plan", "text_b": "Please return the money for the yearly subscription", "label": 1}
+{"text_a": "Support SAML single sign-on", "text_b": "We need SSO via SAML", "label": 1}
+{"text_a": "Please integrate with Slack", "text_b": "Support SAML single sign-on", "label": 0}
+{"text_a": "The invoice shows the wrong currency", "text_b": "The billing contact is outdated", "label": 0}
+{"text_a": "The status filter resets", "text_b": "The unread badge is stuck", "label": 0}
+{"text_a": "The invitation link expired", "text_b": "The invite says it is no longer valid", "label": 1}
+{"text_a": "Please integrate with Slack", "text_b": "Connect tickets to a Slack channel", "label": 1}
+{"text_a": "How do I reset my password?", "text_b": "How do I delete a project?", "label": 0}
+{"text_a": "The invitation expired", "text_b": "Our new starter has no workspace access", "label": 0}
+{"text_a": "Please remove me from marketing", "text_b": "Unsubscribe my email from your newsletters", "label": 1}
+{"text_a": "Add a dark theme", "text_b": "Add scheduled reports", "label": 0}
+{"text_a": "The export button does not work", "text_b": "Clicking export does nothing", "label": 1}
+{"text_a": "Cancel and refund the remaining months", "text_b": "Can I do a chargeback instead of a refund?", "label": 0}
+{"text_a": "CSV export fails with an error", "text_b": "Downloading the CSV returns an error file", "label": 1}
+{"text_a": "The invittaion link expired", "text_b": "The invite says it is no longer valid", "label": 1}
+{"text_a": "Please send your security questionnaire", "text_b": "We need your security questionnaire for procurement", "label": 1}
+{"text_a": "My changes are not being saved", "text_b": "Edits disappear after I refresh", "label": 1}
+{"text_a": "The password reset link expired", "text_b": "My account is locked after failed attempts", "label": 0}
+{"text_a": "Please refund the duplicate charge", "text_b": "I need the extra payment returned", "label": 1}
+{"text_a": "How do I enable two-factor auth?", "text_b": "How can I turn on two-factor authentication?", "label": 1}
+{"text_a": "Where is my refund?", "text_b": "The refund has not arrived on my statement", "label": 1}
+{"text_a": "Can't log in after resetting my password", "text_b": "The new password is rejected at sign in", "label": 1}
+{"text_a": "Support single sign-on", "text_b": "Add a mobile tablet layout", "label": 0}
+{"text_a": "Changing my email is blocked", "text_b": "The admin panel says permission denied", "label": 0}
+{"text_a": "I want a refund for the annual plan", "text_b": "Please return the money for the yearly subscription", "label": 1}
+{"text_a": "The verification email never arrives", "text_b": "My session expires immediately", "label": 0}
+{"text_a": "How do I cancel my subscription?", "text_b": "How do I add a custom domain?", "label": 0}
+{"text_a": "Please add dark mode", "text_b": "Add a CSV export", "label": 0}
