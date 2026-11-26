@@ -72,9 +72,9 @@ dev-api: ## Run the API on the host with reload
 	cd $(BACKEND_DIR) && DATABASE_URL="$(HOST_DATABASE_URL)" REDIS_URL="$(HOST_REDIS_URL)" \
 		$(BIN)/uvicorn app.main:app --reload --port 8000
 
-dev-worker: ## Run a Celery worker on the host (Phase 2)
-	@echo "make dev-worker is implemented in Phase 2 (workers/celery_app.py)." >&2
-	@exit 1
+dev-worker: ## Run a Celery worker on the host
+	cd $(BACKEND_DIR) && DATABASE_URL="$(HOST_DATABASE_URL)" REDIS_URL="$(HOST_REDIS_URL)" \
+		$(BIN)/celery -A app.workers.celery_app worker --loglevel=INFO --concurrency=2
 
 dev-web: ## Run the frontend dev server
 	cd $(FRONTEND_DIR) && npm run dev

@@ -1,7 +1,9 @@
 import os
 from collections.abc import Callable, Iterator
+from datetime import datetime
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 import psycopg
 import pytest
@@ -13,6 +15,8 @@ from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.orm import Session, sessionmaker
 
+import redis
+
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 TEST_DATABASE_URL = os.environ.get(
     "TEST_DATABASE_URL",
@@ -22,6 +26,8 @@ DEFAULT_PASSWORD = "correct-horse-battery-staple"
 
 # Must happen before any app module imports settings.
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+os.environ.setdefault("REDIS_URL", "redis://localhost:6379/15")
+TEST_REDIS_URL = os.environ.get("TEST_REDIS_URL", "redis://localhost:6379/15")
 
 
 def _ensure_database(database_url: str) -> None:
@@ -80,6 +86,37 @@ def db_session(engine: Engine) -> Iterator[Session]:
         session.close()
         transaction.rollback()
         connection.close()
+
+
+@pytest.fixture()
+def enqueued(monkeypatch: pytest.MonkeyPatch) -> list[UUID]:
+    """Record enqueues instead of talking to the broker."""
+    from app.workers import queue
+
+    calls: list[UUID] = []
+
+    def fake_enqueue(ticket_id: UUID) -> bool:
+        calls.append(ticket_id)
+        return True
+
+    monkeypatch.setattr(queue, "enqueue_process_ticket", fake_enqueue)
+    return calls
+
+
+@pytest.fixture()
+def redis_client() -> Iterator[redis.Redis]:
+    client = redis.Redis.from_url(TEST_REDIS_URL, decode_responses=True)
+    try:
+        client.ping()
+    except redis.RedisError:
+        client.close()
+        pytest.skip(f"Redis is not reachable at {TEST_REDIS_URL}")
+    client.flushdb()
+    try:
+        yield client
+    finally:
+        client.flushdb()
+        client.close()
 
 
 @pytest.fixture()
@@ -150,6 +187,60 @@ def login(client: TestClient) -> Callable[..., str]:
         return str(response.json()["access_token"])
 
     return do_login
+
+
+@pytest.fixture()
+def api_key(db_session: Session, admin_user: Any) -> Any:
+    from app.services.api_keys import create_api_key
+
+    created, _full_key = create_api_key(db_session, "test key", admin_user)
+    return created
+
+
+@pytest.fixture()
+def api_key_headers(admin_user: Any, db_session: Session) -> Callable[[], dict[str, str]]:
+    from app.services.api_keys import create_api_key
+
+    def factory() -> dict[str, str]:
+        _key, full_key = create_api_key(db_session, "test key", admin_user)
+        return {"X-API-Key": full_key}
+
+    return factory
+
+
+@pytest.fixture()
+def make_ticket(db_session: Session) -> Callable[..., Any]:
+    from app.models import Ticket
+
+    def factory(
+        *,
+        subject: str = "Printer will not connect",
+        status: str = "pending",
+        source: str = "api",
+        external_id: str | None = None,
+        idempotency_key: str | None = None,
+        created_at: datetime | None = None,
+        updated_at: datetime | None = None,
+    ) -> Any:
+        ticket = Ticket(
+            source=source,
+            external_id=external_id,
+            idempotency_key=idempotency_key,
+            subject=subject,
+            body="It stopped working after the last update.",
+            requester_email="requester@example.com",
+            customer_tier="free",
+            status=status,
+        )
+        if created_at is not None:
+            ticket.created_at = created_at
+        if updated_at is not None:
+            ticket.updated_at = updated_at
+        db_session.add(ticket)
+        db_session.flush()
+        return ticket
+
+    return factory
 
 
 @pytest.fixture()

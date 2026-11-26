@@ -41,6 +41,13 @@ class Ticket(UUIDPrimaryKeyMixin, Base):
             name="priority_valid",
         ),
         UniqueConstraint("source", "external_id", name="uq_tickets_source_external_id"),
+        Index(
+            "uq_tickets_source_idempotency_key",
+            "source",
+            "idempotency_key",
+            unique=True,
+            postgresql_where=text("idempotency_key IS NOT NULL"),
+        ),
         Index("ix_tickets_status_created", "status", "created_at"),
         Index("ix_tickets_priority_status", "priority", "status"),
         Index("ix_tickets_assignee_status", "assignee_id", "status"),
@@ -55,6 +62,7 @@ class Ticket(UUIDPrimaryKeyMixin, Base):
 
     source: Mapped[str] = mapped_column(String(32), nullable=False)
     external_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    idempotency_key: Mapped[str | None] = mapped_column(String(200), nullable=True)
     subject: Mapped[str] = mapped_column(String(200), nullable=False)
     body: Mapped[str] = mapped_column(Text, nullable=False)
     requester_email: Mapped[str] = mapped_column(Text, nullable=False)
