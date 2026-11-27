@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from app.config import Settings
 from pydantic import ValidationError
@@ -27,6 +29,20 @@ def test_relative_classifier_path_resolves_under_backend() -> None:
 
     assert settings.classifier_path_resolved.name == "classifier-v1.joblib"
     assert settings.classifier_path_resolved.parent.name == "models"
+
+
+def test_relative_classifier_path_falls_back_to_working_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    models = tmp_path / "models"
+    models.mkdir()
+    artifact = models / "custom.joblib"
+    artifact.write_bytes(b"artifact")
+    monkeypatch.chdir(tmp_path)
+
+    settings = make_settings(classifier_path="models/custom.joblib")
+
+    assert settings.classifier_path_resolved == artifact
 
 
 def test_short_jwt_secret_is_rejected() -> None:

@@ -11,10 +11,11 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.models import Ticket, TicketEvent
+from app.models import FailedJob, Ticket, TicketEvent
 
-STUB_MODEL_VERSION = "stub-v0"
 SWEEP_BATCH_SIZE = 100
+MAX_STORED_ERROR_LENGTH = 2000
+MAX_EVENT_ERROR_LENGTH = 500
 
 
 def claim_ticket(db: Session, ticket_id: UUID) -> bool:
@@ -41,27 +42,142 @@ def claim_ticket(db: Session, ticket_id: UUID) -> bool:
     return True
 
 
-def finalise_stub(db: Session, ticket_id: UUID) -> bool:
-    """Placeholder triage: `processing -> triaged` with no ML output yet."""
+def release_claim(db: Session, ticket_id: UUID) -> bool:
+    """Put a claimed ticket back to `pending` so a retry can claim it again."""
+    result = db.execute(
+        update(Ticket)
+        .where(Ticket.id == ticket_id, Ticket.status == "processing")
+        .values(status="pending", updated_at=func.now())
+        .returning(Ticket.id)
+    )
+    if result.first() is None:
+        return False
+    db.commit()
+    return True
+
+
+def finalise_ticket(
+    db: Session,
+    ticket_id: UUID,
+    *,
+    status: str,
+    category: str,
+    category_confidence: float,
+    category_scores: dict[str, float],
+    priority: str,
+    priority_score: int,
+    priority_reasons: list[str],
+    embedding: list[float],
+    assignee_id: UUID | None,
+    duplicate_of_id: UUID | None,
+    duplicate_similarity: float | None,
+    cluster_id: UUID,
+    due_at: datetime,
+    model_version: str,
+    now: datetime | None = None,
+) -> bool:
+    """Single compare-and-set update from `processing` plus the audit events."""
+    moment = now or datetime.now(UTC)
     result = db.execute(
         update(Ticket)
         .where(Ticket.id == ticket_id, Ticket.status == "processing")
         .values(
-            status="triaged",
-            triaged_at=func.now(),
-            model_version=STUB_MODEL_VERSION,
-            updated_at=func.now(),
+            status=status,
+            category=category,
+            category_confidence=category_confidence,
+            category_scores=category_scores,
+            priority=priority,
+            priority_reasons=priority_reasons,
+            embedding=embedding,
+            assignee_id=assignee_id,
+            duplicate_of_id=duplicate_of_id,
+            cluster_id=cluster_id,
+            due_at=due_at,
+            triaged_at=moment,
+            model_version=model_version,
+            updated_at=moment,
         )
         .returning(Ticket.id)
     )
     if result.first() is None:
         return False
 
+    if duplicate_of_id is not None:
+        db.add(
+            TicketEvent(
+                ticket_id=ticket_id,
+                type="duplicate_detected",
+                payload={
+                    "duplicate_of_id": str(duplicate_of_id),
+                    "similarity": duplicate_similarity,
+                },
+                actor="system",
+            )
+        )
     db.add(
         TicketEvent(
             ticket_id=ticket_id,
             type="triaged",
-            payload={"model_version": STUB_MODEL_VERSION, "stub": True},
+            payload={
+                "category": category,
+                "confidence": round(category_confidence, 4),
+                "priority": priority,
+                "score": priority_score,
+                "model_version": model_version,
+            },
+            actor="system",
+        )
+    )
+    if assignee_id is not None:
+        db.add(
+            TicketEvent(
+                ticket_id=ticket_id,
+                type="assigned",
+                payload={"assignee_id": str(assignee_id), "strategy": "least_loaded_skill"},
+                actor="system",
+            )
+        )
+    db.commit()
+    return True
+
+
+def record_failure(
+    db: Session,
+    ticket_id: UUID,
+    *,
+    task: str,
+    error: str,
+    attempt: int | None = None,
+) -> bool:
+    """Final transition to `failed`, with a `failed_jobs` row and an event."""
+    result = db.execute(
+        update(Ticket)
+        .where(Ticket.id == ticket_id, Ticket.status.in_(("pending", "processing")))
+        .values(status="failed", updated_at=func.now())
+        .returning(Ticket.attempts)
+    )
+    row = result.first()
+    if row is None:
+        return False
+
+    resolved_attempt = attempt if attempt is not None else int(row[0])
+    db.add(
+        FailedJob(
+            ticket_id=ticket_id,
+            task=task,
+            error=error[:MAX_STORED_ERROR_LENGTH],
+            attempt=resolved_attempt,
+        )
+    )
+    db.add(
+        TicketEvent(
+            ticket_id=ticket_id,
+            type="failed",
+            payload={
+                "task": task,
+                "error": error[:MAX_EVENT_ERROR_LENGTH],
+                "attempt": resolved_attempt,
+            },
             actor="system",
         )
     )

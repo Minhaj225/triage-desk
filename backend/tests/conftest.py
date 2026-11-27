@@ -215,22 +215,36 @@ def make_ticket(db_session: Session) -> Callable[..., Any]:
     def factory(
         *,
         subject: str = "Printer will not connect",
+        body: str = "It stopped working after the last update.",
         status: str = "pending",
         source: str = "api",
         external_id: str | None = None,
         idempotency_key: str | None = None,
         created_at: datetime | None = None,
         updated_at: datetime | None = None,
+        customer_tier: str = "free",
+        assignee_id: UUID | None = None,
+        cluster_id: UUID | None = None,
+        category: str | None = None,
+        priority: str | None = None,
+        embedding: list[float] | None = None,
+        due_at: datetime | None = None,
     ) -> Any:
         ticket = Ticket(
             source=source,
             external_id=external_id,
             idempotency_key=idempotency_key,
             subject=subject,
-            body="It stopped working after the last update.",
+            body=body,
             requester_email="requester@example.com",
-            customer_tier="free",
+            customer_tier=customer_tier,
             status=status,
+            assignee_id=assignee_id,
+            cluster_id=cluster_id,
+            category=category,
+            priority=priority,
+            embedding=embedding,
+            due_at=due_at,
         )
         if created_at is not None:
             ticket.created_at = created_at

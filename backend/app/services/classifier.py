@@ -1,5 +1,6 @@
 """Load the committed classifier artifact and predict ticket categories."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -89,10 +90,15 @@ class ClassifierService:
         return cast(SupportsPredictProba, self._load()["model"])
 
     def predict(self, subject: str, body: str) -> Prediction:
-        artifact = self._load()
+        """Clean, embed and classify one ticket in a single call."""
         text = prepare_text(subject, body)
         embedder = self._embedder or get_embedder()
-        vector = np.asarray([embedder.embed_one(text)], dtype=np.float32)
+        return self.predict_from_embedding(embedder.embed_one(text))
+
+    def predict_from_embedding(self, embedding: Sequence[float]) -> Prediction:
+        """Classify an already-embedded text (the pipeline embeds once for dedupe)."""
+        artifact = self._load()
+        vector = np.asarray([embedding], dtype=np.float32)
         probabilities = self._model.predict_proba(vector)[0]
         classes = [str(label) for label in artifact["classes"]]
         ranked = sorted(

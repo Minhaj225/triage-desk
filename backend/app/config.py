@@ -87,8 +87,20 @@ class Settings(BaseSettings):
 
     @property
     def classifier_path_resolved(self) -> Path:
+        """Resolve the artifact relative to the repo checkout or the container workdir.
+
+        Host commands run from `backend/`, while the image installs `app` into the
+        virtualenv and copies `ml/` to `/app/ml`, so a relative path has to be
+        tried against the working directory too.
+        """
         path = Path(self.classifier_path)
-        return path if path.is_absolute() else BACKEND_DIR / path
+        if path.is_absolute():
+            return path
+        backend_relative = BACKEND_DIR / path
+        if backend_relative.exists():
+            return backend_relative
+        working_relative = Path.cwd() / path
+        return working_relative if working_relative.exists() else backend_relative
 
     def sla_minutes(self, priority: str) -> int:
         return {

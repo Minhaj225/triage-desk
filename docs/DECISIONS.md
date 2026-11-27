@@ -204,3 +204,48 @@ re-tune on real duplicate pairs before relying on it.
 **Alternatives.** Keeping the previous 0.55/0.88 defaults (not data-driven);
 maximising dedupe F1 (about 0.70, but with 12 false positives — a wrong merge is
 worse than a missed duplicate); training a transformer (explicitly a non-goal).
+
+## 0012 — Pipeline ordering, surge counting, retry and assignment semantics
+
+**Context.** Part 6.1 lists prioritisation before de-duplication but also says to
+run the surge check after de-duplication and before computing priority; it leaves
+several edge cases open (surge counting, assignment tie-breaks, which exceptions
+retry, how attempts are counted).
+
+**Decision.** Run the steps in this order: claim → prepare text → embed →
+classify → de-dupe/cluster → surge → priority → assign → finalise. Priority is
+computed last so the surge signal exists. The surge count includes the current
+ticket (three arrivals in the cluster in 60 minutes trigger +2). De-dupe writes
+nothing; finalisation is one compare-and-set `UPDATE` plus the
+`duplicate_detected`, `triaged` and `assigned` events in the same transaction, so
+a failed step leaves only the `processing` claim behind.
+
+`ClassifierError`, SQLAlchemy `OperationalError`, `TimeoutError` and `OSError`
+are transient: the task releases the claim to `pending` and retries with
+exponential backoff (2/4/8/16 s plus up to 25% jitter, `MAX_TASK_RETRIES=5`
+attempts). Every other exception is terminal. Both terminal paths write
+`status=failed`, one `failed_jobs` row and one `failed` event. `attempts`
+increments on every successful claim, so it is the single retry counter.
+
+Assignment considers active `role='agent'` users first and falls back to admins
+only when no agent account exists. It prefers agents whose skills contain the
+category, then the fewest tickets in `assigned`/`in_progress`, then the oldest
+`max(updated_at)` over the agent's tickets as a proxy for last assignment (NULLs
+first). A duplicate goes to the original's assignee only while the original is
+`assigned` or `in_progress`.
+
+SLA due time is anchored at triage time; `scan_sla` runs every 60 s, processes at
+most 200 rows, and flags each ticket once with a compare-and-set plus one
+`sla_breached` event.
+
+The runtime image installs `app` into the virtualenv and copies `ml/` to
+`/app`, but Celery does not add the working directory to `sys.path`, so the
+image now sets `PYTHONPATH=/app`, `.dockerignore` no longer excludes
+`ml/models`, and a relative `CLASSIFIER_PATH` resolves against the backend
+checkout first and then the working directory.
+
+**Alternatives.** Computing priority before de-dupe (no surge signal); counting
+surge without the current ticket (a third arrival is the signal, so it must
+count); adding an `assigned_at` column (schema is fixed by Part 4; `updated_at`
+is a documented proxy); Celery's `autoretry_for` (cannot release the claim or
+record `failed_jobs` deterministically at the terminal attempt).

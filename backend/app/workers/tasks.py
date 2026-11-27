@@ -1,3 +1,4 @@
+from typing import Any
 from uuid import UUID
 
 from celery import shared_task
@@ -5,29 +6,72 @@ from celery import shared_task
 from app.config import get_settings
 from app.db import session_scope
 from app.logging import get_logger
-from app.services import triage
+from app.metrics import FAILURES_TOTAL, SLA_BREACHES_TOTAL
+from app.services import pipeline, triage
+from app.services import sla as sla_service
 from app.workers import queue
 
 logger = get_logger("workers.tasks")
 settings = get_settings()
 
+PROCESS_TASK_NAME = "app.workers.tasks.process_ticket"
+SWEEPER_TASK_NAME = "app.workers.tasks.sweep_stuck_tickets"
+SLA_TASK_NAME = "app.workers.tasks.scan_sla"
 
-@shared_task(name="app.workers.tasks.process_ticket", bind=True)
-def process_ticket(self: object, ticket_id: str) -> str:
-    """Stub triage task: claim with CAS, then mark triaged with placeholders."""
-    ticket_uuid = UUID(ticket_id)
+
+def _record_failure(ticket_id: UUID, exc: BaseException, attempt: int | None) -> None:
     with session_scope() as db:
-        if not triage.claim_ticket(db, ticket_uuid):
-            logger.info("ticket_not_claimable", ticket_id=ticket_id)
-            return "skipped"
-        completed = triage.finalise_stub(db, ticket_uuid)
-    if completed:
-        logger.info("ticket_triaged", ticket_id=ticket_id)
-        return "triaged"
-    return "skipped"
+        recorded = triage.record_failure(
+            db,
+            ticket_id,
+            task=PROCESS_TASK_NAME,
+            error=f"{type(exc).__name__}: {exc}",
+            attempt=attempt,
+        )
+    if recorded:
+        FAILURES_TOTAL.labels(task="process_ticket").inc()
+        logger.error(
+            "ticket_failed",
+            ticket_id=str(ticket_id),
+            attempt=attempt,
+            error_type=type(exc).__name__,
+        )
 
 
-@shared_task(name="app.workers.tasks.sweep_stuck_tickets")
+@shared_task(name=PROCESS_TASK_NAME, bind=True)
+def process_ticket(self: Any, ticket_id: str) -> str:
+    """Run the triage pipeline; retry transient failures with backoff, then fail."""
+    ticket_uuid = UUID(ticket_id)
+    try:
+        with session_scope() as db:
+            result = pipeline.triage_ticket(db, ticket_uuid)
+    except pipeline.TransientPipelineError as exc:
+        if exc.attempt >= settings.max_task_retries:
+            _record_failure(ticket_uuid, exc, exc.attempt)
+            return "failed"
+        with session_scope() as db:
+            triage.release_claim(db, ticket_uuid)
+        countdown = pipeline.retry_countdown(exc.attempt)
+        logger.warning(
+            "ticket_retry_scheduled",
+            ticket_id=ticket_id,
+            attempt=exc.attempt,
+            countdown=round(countdown, 2),
+        )
+        raise self.retry(
+            exc=exc, countdown=countdown, max_retries=settings.max_task_retries
+        ) from exc
+    except Exception as exc:
+        _record_failure(ticket_uuid, exc, None)
+        return "failed"
+
+    if result is None:
+        logger.info("ticket_not_claimable", ticket_id=ticket_id)
+        return "skipped"
+    return result.status
+
+
+@shared_task(name=SWEEPER_TASK_NAME)
 def sweep_stuck_tickets() -> int:
     """Re-enqueue tickets abandoned by the API or a crashed worker."""
     with session_scope() as db:
@@ -37,3 +81,14 @@ def sweep_stuck_tickets() -> int:
     if ticket_ids:
         logger.info("sweeper_requeued", count=len(ticket_ids))
     return len(ticket_ids)
+
+
+@shared_task(name=SLA_TASK_NAME)
+def scan_sla() -> int:
+    """Flag tickets past their due time and count the new breaches."""
+    with session_scope() as db:
+        breached = sla_service.scan_breaches(db)
+    if breached:
+        SLA_BREACHES_TOTAL.inc(len(breached))
+        logger.info("sla_breaches_flagged", count=len(breached))
+    return len(breached)
