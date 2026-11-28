@@ -7,6 +7,7 @@ from app.api.responses import UNAUTHORIZED_RESPONSES
 from app.config import get_settings
 from app.deps import DatabaseSession
 from app.errors import ApiError
+from app.metrics import INGEST_TOTAL
 from app.schemas.errors import ErrorResponse
 from app.schemas.ticket import TicketAccepted, TicketCreate
 from app.services import tickets as ticket_service
@@ -65,6 +66,7 @@ async def generic_webhook(
         source=SOURCE,
         actor="webhook:generic",
     )
+    INGEST_TOTAL.labels(source=SOURCE, result="accepted" if outcome.created else "replayed").inc()
     if outcome.created:
         # Post-commit, after the response: a slow broker must not stall the webhook.
         background_tasks.add_task(queue.enqueue_process_ticket, outcome.ticket.id)

@@ -14,7 +14,7 @@ HOST_DATABASE_URL ?= postgresql+psycopg://triage:triage@localhost:5432/triagedes
 HOST_REDIS_URL ?= redis://localhost:6379/0
 
 .PHONY: help install env up down migrate seed train eval test lint typecheck \
-	web-build check dev-api dev-worker dev-web loadtest chaos
+	web-build check dev-api dev-worker dev-web openapi loadtest chaos
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -39,9 +39,8 @@ down: ## Stop and remove the Compose services
 migrate: ## Apply Alembic migrations to the host-reachable database
 	cd $(BACKEND_DIR) && DATABASE_URL="$(HOST_DATABASE_URL)" $(BIN)/alembic upgrade head
 
-seed: ## Submit demo tickets (Phase 5)
-	@echo "make seed is implemented in Phase 5 (scripts/seed_demo.py)." >&2
-	@exit 1
+seed: ## Submit ~150 demo tickets through the running API
+	cd $(BACKEND_DIR) && $(BIN)/python -m scripts.seed_demo
 
 train: ## Train the classifier and write the committed artifact
 	cd $(BACKEND_DIR) && $(BIN)/python -m ml.train
@@ -64,6 +63,9 @@ typecheck: ## Typecheck backend and frontend
 
 web-build: ## Build the frontend
 	cd $(FRONTEND_DIR) && npm run build
+
+openapi: ## Export the OpenAPI document to docs/openapi.json
+	cd $(BACKEND_DIR) && $(BIN)/python -m scripts.export_openapi
 
 check: lint typecheck test web-build ## Run the full local quality gate
 

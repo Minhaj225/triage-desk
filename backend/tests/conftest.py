@@ -224,11 +224,17 @@ def make_ticket(db_session: Session) -> Callable[..., Any]:
         updated_at: datetime | None = None,
         customer_tier: str = "free",
         assignee_id: UUID | None = None,
+        duplicate_of_id: UUID | None = None,
         cluster_id: UUID | None = None,
         category: str | None = None,
+        category_confidence: float | None = None,
+        category_source: str = "model",
         priority: str | None = None,
         embedding: list[float] | None = None,
         due_at: datetime | None = None,
+        triaged_at: datetime | None = None,
+        sla_breached_at: datetime | None = None,
+        model_version: str | None = None,
     ) -> Any:
         ticket = Ticket(
             source=source,
@@ -240,11 +246,17 @@ def make_ticket(db_session: Session) -> Callable[..., Any]:
             customer_tier=customer_tier,
             status=status,
             assignee_id=assignee_id,
+            duplicate_of_id=duplicate_of_id,
             cluster_id=cluster_id,
             category=category,
+            category_confidence=category_confidence,
+            category_source=category_source,
             priority=priority,
             embedding=embedding,
             due_at=due_at,
+            triaged_at=triaged_at,
+            sla_breached_at=sla_breached_at,
+            model_version=model_version,
         )
         if created_at is not None:
             ticket.created_at = created_at

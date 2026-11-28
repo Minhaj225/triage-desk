@@ -4,9 +4,22 @@ A dedicated registry keeps the exposition limited to TriageDesk series and makes
 tests independent of the process-wide default registry.
 """
 
-from prometheus_client import CollectorRegistry, Counter, Histogram
+from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram
 
 REGISTRY = CollectorRegistry(auto_describe=True)
+
+INGEST_TOTAL = Counter(
+    "triagedesk_ingest_total",
+    "Tickets accepted by the ingest API or webhook",
+    ["source", "result"],
+    registry=REGISTRY,
+)
+
+QUEUE_DEPTH = Gauge(
+    "triagedesk_queue_depth",
+    "Messages waiting on the triage queue at scrape time",
+    registry=REGISTRY,
+)
 
 TRIAGE_TOTAL = Counter(
     "triagedesk_triage_total",

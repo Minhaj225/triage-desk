@@ -249,3 +249,52 @@ surge without the current ticket (a third arrival is the signal, so it must
 count); adding an `assigned_at` column (schema is fixed by Part 4; `updated_at`
 is a documented proxy); Celery's `autoretry_for` (cannot release the claim or
 record `failed_jobs` deterministically at the terminal attempt).
+
+## 0013 — Ticket queries, overrides, retry and metric definitions
+
+**Context.** Phase 5 fixes the endpoints but leaves the cursor format, override
+semantics, retry budget reset, and the exact definition of several summary
+metrics open.
+
+**Decision.** List responses are keyset-paginated on `(created_at, id)` descending.
+The cursor is URL-safe base64 of `"<created_at ISO>|<uuid>"`; an unparseable
+cursor is a `400 invalid_cursor`, while invalid filter values are `422`. `q`
+matches the subject case-insensitively (`ILIKE`, wildcards escaped) and `limit`
+is capped at 100.
+
+`PATCH` only accepts targets on the Part 5.2 graph and never system-only states
+(`pending`, `processing`, `failed`); a failed ticket must go through
+`POST /tickets/{id}/retry`, which resets `attempts` to 0 and enqueues it. Category
+and priority overrides write `category_overridden` / `priority_overridden` events
+with `{from, to, confidence}`, and category overrides set
+`category_source=agent`. A priority override recomputes `due_at` from
+`triaged_at` and clears `sla_breached_at` when the new deadline is still in the
+future (the historical `sla_breached` event stays). Reassigning validates an
+active user and writes `reassigned`; clearing the assignee is allowed.
+
+`duplicate_rate` is duplicates divided by tickets that finished triage
+(`triaged_at IS NOT NULL`); `triage_latency` uses PostgreSQL `percentile_cont`
+over `triaged_at - created_at`; `queue_depth` is `LLEN triage` in Redis (null
+when Redis is unreachable); `sla_breaches` counts tickets with
+`sla_breached_at`; `tickets_per_hour` returns 24 UTC buckets with zero-filled
+gaps. Prometheus counters are per process: ingest is counted by the API,
+failures and triage duration by workers, SLA breaches by beat. Aggregating the
+worker counters into the API exposition (multiprocess mode or a worker exporter)
+is left for the observability work in Phase 7/8.
+
+The demo seed uses one distinct subject per varied ticket so that only the
+intentional duplicates and the outage burst cluster; it retries `429`s after the
+full `Retry-After` window, and only waits for triage/prints a summary when
+`TRIAGEDESK_ADMIN_EMAIL`/`TRIAGEDESK_ADMIN_PASSWORD` are provided.
+
+`EXPLAIN` findings are recorded in `docs/query-plans.md`: status-filtered list
+queries use `ix_tickets_status_created`, the similarity query uses the HNSW index
+when the planner considers it cheaper, and an unfiltered `(created_at, id)` index
+is deferred until Phase 7 load tests justify its write cost.
+
+**Alternatives.** Offset pagination (unstable under inserts and slows with depth);
+an opaque signed cursor with an HMAC (no security requirement for a read cursor,
+so base64 is enough); auto-moving status when the assignee changes (hides intent
+and complicates the status graph); deriving SLA counters from the DB at scrape
+time (they are counters, not gauges); sleeping a fixed 10 s on 429 in the seed
+(stays inside the same minute and fails, as observed on the first run).
