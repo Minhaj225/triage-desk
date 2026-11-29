@@ -14,7 +14,7 @@ HOST_DATABASE_URL ?= postgresql+psycopg://triage:triage@localhost:5432/triagedes
 HOST_REDIS_URL ?= redis://localhost:6379/0
 
 .PHONY: help install env up down migrate seed train eval test lint typecheck \
-	web-build check dev-api dev-worker dev-web openapi loadtest chaos
+	web-build web-test e2e screenshots check dev-api dev-worker dev-web openapi loadtest chaos
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -30,8 +30,8 @@ install: ## Install backend and frontend dependencies
 	cd $(FRONTEND_DIR) && npm install
 	$(BIN)/pre-commit install
 
-up: ## Start Postgres (pgvector) and Redis
-	$(COMPOSE) up -d db redis
+up: ## Build and start the full local stack (db, redis, api, worker, beat, web)
+	$(COMPOSE) up -d --build
 
 down: ## Stop and remove the Compose services
 	$(COMPOSE) down
@@ -64,10 +64,19 @@ typecheck: ## Typecheck backend and frontend
 web-build: ## Build the frontend
 	cd $(FRONTEND_DIR) && npm run build
 
+web-test: ## Run frontend component tests
+	cd $(FRONTEND_DIR) && npm run test
+
+e2e: ## Run the Playwright flow against the running web app
+	cd $(FRONTEND_DIR) && npm run test:e2e
+
+screenshots: ## Capture README screenshots and the demo GIF
+	cd $(FRONTEND_DIR) && npm run screenshots
+
 openapi: ## Export the OpenAPI document to docs/openapi.json
 	cd $(BACKEND_DIR) && $(BIN)/python -m scripts.export_openapi
 
-check: lint typecheck test web-build ## Run the full local quality gate
+check: lint typecheck test web-test web-build ## Run the full local quality gate
 
 dev-api: ## Run the API on the host with reload
 	cd $(BACKEND_DIR) && DATABASE_URL="$(HOST_DATABASE_URL)" REDIS_URL="$(HOST_REDIS_URL)" \

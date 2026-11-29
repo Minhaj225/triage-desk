@@ -161,6 +161,43 @@
         "title": "ApiKeyRead",
         "type": "object"
       },
+      "AssigneeOption": {
+        "description": "Minimal active-user shape any signed-in agent may read for filters/reassignment.",
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "agent",
+              "admin"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skills",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "role",
+          "skills"
+        ],
+        "title": "AssigneeOption",
+        "type": "object"
+      },
       "AssigneeRead": {
         "properties": {
           "display_name": {
@@ -348,6 +385,16 @@
             "title": "Duplicate Rate",
             "type": "number"
           },
+          "open_tickets": {
+            "description": "Tickets still needing attention (not resolved/closed/failed)",
+            "title": "Open Tickets",
+            "type": "integer"
+          },
+          "p1_open": {
+            "description": "Open tickets at priority p1",
+            "title": "P1 Open",
+            "type": "integer"
+          },
           "queue_depth": {
             "anyOf": [
               {
@@ -381,6 +428,8 @@
         },
         "required": [
           "total_tickets",
+          "open_tickets",
+          "p1_open",
           "by_status",
           "by_priority",
           "by_category",
@@ -2553,6 +2602,46 @@
           }
         ],
         "summary": "Create an agent or admin",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v1/users/assignable": {
+      "get": {
+        "operationId": "list_assignable_users_api_v1_users_assignable_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AssigneeOption"
+                  },
+                  "title": "Response List Assignable Users Api V1 Users Assignable Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing, invalid or expired access token"
+          }
+        },
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
+        "summary": "List active users available for filters and reassignment",
         "tags": [
           "users"
         ]

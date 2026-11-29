@@ -14,6 +14,7 @@ from sqlalchemy import cast as sql_cast
 from sqlalchemy.orm import Session
 
 from app.constants import (
+    OPEN_STATUSES,
     PRIORITIES,
     TICKET_STATUSES,
     CategorySource,
@@ -303,9 +304,23 @@ def metrics_summary(
     ]
 
     total = int(db.scalar(select(func.count()).select_from(Ticket)) or 0)
+    open_tickets = int(
+        db.scalar(select(func.count()).select_from(Ticket).where(Ticket.status.in_(OPEN_STATUSES)))
+        or 0
+    )
+    p1_open = int(
+        db.scalar(
+            select(func.count())
+            .select_from(Ticket)
+            .where(Ticket.status.in_(OPEN_STATUSES), Ticket.priority == "p1")
+        )
+        or 0
+    )
 
     return MetricsSummary(
         total_tickets=total,
+        open_tickets=open_tickets,
+        p1_open=p1_open,
         by_status=by_status,
         by_priority=by_priority,
         by_category=by_category,

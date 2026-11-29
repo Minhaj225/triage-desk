@@ -412,18 +412,22 @@ def test_metrics_summary_matches_the_database(
         sla_breached_at=BASE,
     )
     make_ticket(status="pending")
+    make_ticket(status="resolved", priority="p1")
     metrics_redis.rpush("triage", "one", "two")
 
     response = client.get("/api/v1/metrics/summary", headers=auth(auth_headers, agent_user.email))
 
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["total_tickets"] == 3
+    assert body["total_tickets"] == 4
+    assert body["open_tickets"] == 3
+    assert body["p1_open"] == 1
     assert body["by_status"]["pending"] == 1
     assert body["by_status"]["triaged"] == 1
     assert body["by_status"]["assigned"] == 1
     assert body["by_status"]["failed"] == 0
-    assert body["by_priority"]["p1"] == 1
+    assert body["by_status"]["resolved"] == 1
+    assert body["by_priority"]["p1"] == 2
     assert body["by_priority"]["p2"] == 1
     assert body["by_category"]["billing"] == 1
     assert body["by_category"]["outage"] == 1

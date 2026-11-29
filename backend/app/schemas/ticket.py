@@ -143,6 +143,10 @@ class HourlyCount(BaseModel):
 
 class MetricsSummary(BaseModel):
     total_tickets: int
+    open_tickets: int = Field(
+        description="Tickets still needing attention (not resolved/closed/failed)"
+    )
+    p1_open: int = Field(description="Open tickets at priority p1")
     by_status: dict[str, int]
     by_priority: dict[str, int]
     by_category: dict[str, int]

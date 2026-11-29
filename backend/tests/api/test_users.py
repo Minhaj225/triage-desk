@@ -7,6 +7,29 @@ from sqlalchemy.orm import Session
 from tests.conftest import DEFAULT_PASSWORD
 
 
+def test_agent_lists_only_active_assignable_users_without_contact_details(
+    client: TestClient,
+    make_user: object,
+    agent_user: object,
+    admin_user: object,
+    auth_headers: object,
+) -> None:
+    make_user(email="inactive@example.com", display_name="Inactive", is_active=False)
+
+    response = client.get("/api/v1/users/assignable", headers=auth_headers(agent_user.email))
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    names = {item["display_name"] for item in body}
+    assert names == {"Agent User", "Admin User"}
+    assert all("email" not in item for item in body)
+    assert {item["role"] for item in body} == {"agent", "admin"}
+
+
+def test_assignable_users_require_auth(client: TestClient) -> None:
+    assert client.get("/api/v1/users/assignable").status_code == 401
+
+
 def test_admin_creates_user_with_normalised_fields(
     client: TestClient, admin_user: object, auth_headers: object
 ) -> None:

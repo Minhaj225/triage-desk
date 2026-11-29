@@ -20,6 +20,9 @@ TicketStatus = Literal[
 ]
 TICKET_STATUSES: tuple[str, ...] = get_args(TicketStatus)
 
+# Work that still needs an agent's attention; resolved, closed and failed do not.
+OPEN_STATUSES: tuple[str, ...] = ("pending", "processing", "triaged", "assigned", "in_progress")
+
 Priority = Literal["p1", "p2", "p3", "p4"]
 PRIORITIES: tuple[str, ...] = get_args(Priority)
 

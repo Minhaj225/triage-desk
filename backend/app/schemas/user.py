@@ -54,6 +54,17 @@ class UserUpdate(BaseModel):
         return None if values is None else _normalise_skills(values)
 
 
+class AssigneeOption(BaseModel):
+    """Minimal active-user shape any signed-in agent may read for filters/reassignment."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    display_name: str
+    role: Role
+    skills: list[str]
+
+
 class UserRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

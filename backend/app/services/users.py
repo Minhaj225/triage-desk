@@ -30,6 +30,17 @@ def list_users(db: Session) -> list[User]:
     return list(db.scalars(select(User).order_by(User.created_at, User.email)).all())
 
 
+def list_assignable_users(db: Session) -> list[User]:
+    """Active agents/admins, without contact details, for filters and reassignment."""
+    return list(
+        db.scalars(
+            select(User)
+            .where(User.is_active.is_(True))
+            .order_by(User.display_name, User.created_at)
+        ).all()
+    )
+
+
 def get_user(db: Session, user_id: UUID) -> User:
     user = db.get(User, user_id)
     if user is None:
