@@ -1,6 +1,6 @@
 # Progress
 
-Updated: 2026-11-28
+Updated: 2026-11-29
 
 ## Done
 
@@ -102,7 +102,76 @@ Updated: 2026-11-28
   - Tests: RBAC, pagination stability, filters, invalid transitions, override
     events, retry, metrics-vs-DB, Prometheus series, readiness and seed generation.
 
-## Verification (2026-11-28)
+- **Phase 6 — Frontend**
+  - React 18 + strict TypeScript + Vite + Tailwind app with TanStack Query,
+    React Router and a generated OpenAPI type module; JWT in `sessionStorage`,
+    protected and admin-only routes, a single 401 handler that clears the query
+    cache, and inline loading/empty/error states.
+  - Queue: URL-backed status/priority/category/assignee/search filters with a
+    280 ms debounce, keyset “Load more”, 10 s polling, score bars, SLA countdowns,
+    duplicate and override badges, responsive dense table, dark mode.
+  - Ticket detail: classification score bars and confidence, priority reasons,
+    duplicate banner with original link, similar tickets, full timeline, status
+    and reassignment workbench, accessible override confirmation modal with focus
+    trap, and the optional summary panel.
+  - Dashboard: open/P1/SLA/duplicate/queue-depth/latency cards, 24 h activity
+    area chart, category bars, priority mix, 30 s refresh and a GSAP closing
+    statement (reduced-motion aware). Admin API-key and user pages, 404.
+  - Design system: warm paper/ink + vermilion light theme and graphite/bone dark
+    theme, Outfit display with Geist/Geist Mono, text labels alongside priority
+    colour, local generated login photograph, no runtime font/image CDN.
+  - Production web image on unprivileged nginx (SPA fallback, `/api` proxy,
+    security headers/CSP, gzip, asset caching, `/healthz`); Compose `web` service
+    and full-stack `make up`.
+  - API support: `GET /users/assignable` for signed-in agents and exact
+    `open_tickets`/`p1_open` metrics fields.
+  - 15 Vitest component tests and a Playwright login → seeded ticket → override →
+    timeline flow; `make screenshots` captures real screens and the GIF.
+- **Phase 6b — Optional LLM summaries**
+  - `LlmProvider` protocol with noop (default), Ollama `/api/generate` and Gemini
+    `generateContent` providers, per-process circuit breaker (3 failures / 300 s)
+    and a labelled Prometheus counter.
+  - Best-effort `summarize_ticket` task dispatched only after triage commits; a
+    provider failure, timeout or open breaker is logged and swallowed, and can
+    never change status, priority, attempts or SLA.
+  - Summary service locks the ticket, skips non-triaged/already-summarised rows,
+    stores the text plus a `summarized` event, strips finished reasoning traces
+    and rejects unfinished ones; configurable 60 s timeout.
+  - UI summary panel and timeline provider/model line; `LLM_PROVIDER=none`
+    remains the default.
+
+## Verification (2026-11-29)
+
+- `make check` green: ruff, ruff-format, mypy (`app`, `scripts`, `ml`), **244
+  pytest** tests at **94.84%** coverage, frontend ESLint, `tsc --noEmit`,
+  **15 Vitest** tests and the Vite production build. The only warning is the
+  925 kB main bundle (280.9 kB gzip); code-splitting is deferred.
+- **Phase 6 acceptance.** The web service is healthy on
+  <http://localhost:8080>, proxies `/api` to the API and serves the SPA with CSP,
+  `X-Frame-Options: DENY`, `nosniff` and a restrictive referrer policy. The
+  Playwright flow passed against the live stack (`1 passed`, 2.3 s): login,
+  locate a seeded ticket, override its category in the confirmation modal and
+  observe the new `category_overridden` event in the timeline.
+- **Fresh demo data.** 150 tickets submitted through the real API were all
+  assigned; 48 were linked as duplicates. Including earlier fixtures the database
+  held 169 tickets. The dashboard and API summary agreed with direct SQL:
+  169 total/open, 164 assigned, 5 triaged, 17 P1 open, 53 duplicates
+  (rate 0.3136), 9 SLA breaches, 24 h influx 152, p50 0.65 s / p95 1.456 s.
+  The metrics comparison is asserted in the acceptance script.
+- **Phase 6b Ollama acceptance.** A temporary worker using
+  `LLM_PROVIDER=ollama`, `OLLAMA_URL=http://host.docker.internal:11434` and
+  `oodbilav1980/athenea-4b-coding:latest` summarised ticket
+  `f36d4827-39a5-4bc3-aafe-d52f9fc49cd0` in about 16 s: a 215-character summary
+  and `summarized` event appeared while the ticket stayed `assigned`, `billing`,
+  P1. The provider’s reasoning trace did not reach the stored text.
+- **No-provider path.** `LLM_PROVIDER=none` is the default; unit tests cover
+  noop, malformed provider output, timeouts, open breaker and task isolation.
+  The normal seed run without any provider still triaged every ticket.
+- Screenshots and a six-frame GIF were generated from the running app in
+  `docs/screenshots/` (desktop light/dark, mobile queue, detail, modal, dashboard
+  KPIs/charts/closing, admin pages).
+
+## Earlier verification (2026-11-28)
 
 - `make check` green: ruff, ruff-format, mypy (`app`, `scripts`, `ml`), 223 pytest
   tests at **95.67%** coverage (1,757 statements, 76 missed), frontend ESLint,
@@ -137,7 +206,8 @@ Updated: 2026-11-28
   event followed by a new `processing` → `triaged` → `assigned` timeline. The
   attempts counter was reset before the new claim.
 - Commits: Phase 0 `71e46ed`, Phase 1 `630dc38`, Phase 2 `e864d1b`, Phase 3
-  `7359912`, Phase 4 `a509de9`, Phase 5 `5ebb0fa`.
+  `7359912`, Phase 4 `a509de9`, Phase 5 `5ebb0fa`, Phase 6 `222eaca`,
+  Phase 6b `df8b7df`.
 
 ## In progress
 
@@ -145,12 +215,10 @@ Updated: 2026-11-28
 
 ## Next
 
-- **Phase 6 — Frontend.** API client with generated types, auth context and
-  protected routes, queue page with filters/polling/SLA countdown, ticket detail
-  (score bars, reasons, duplicate banner, similar tickets, timeline, actions),
-  dashboard KPIs/charts, admin API-key and user pages, a11y/dark-mode pass,
-  Vitest component tests, one Playwright login→override flow, nginx image and the
-  `web` Compose service.
+- **Phase 7 — hardening and proof.** Load-test the ingest/triage path, run the
+  chaos targets for Redis/Postgres/worker failures, pre-download or bake the
+  fastembed model, aggregate worker Prometheus metrics, and record measured
+  results rather than estimates. Phase 6/6b leave no blocker for it.
 
 ## Known issues / notes
 
@@ -161,10 +229,10 @@ Updated: 2026-11-28
 - The unfiltered `GET /tickets` ordering has no `(created_at, id)` index yet. At
   the current size a seq scan is optimal; add the index if Phase 7 load tests show
   it matters.
-- The synthetic classifier generalises poorly to novel phrasings: 52 of the 150
-  varied seed tickets fell back to `other` (confidence below 0.39) and average
-  confidence was 0.484. This is expected from template-generated training data;
-  the UI flags low confidence and retraining on real/override data is future work.
+- The synthetic classifier generalises poorly to novel phrasings: 60 of the 150
+  varied seed tickets fell back to `other` (confidence below 0.39). This is
+  expected from template-generated training data; the UI flags low confidence and
+  retraining on real/override data is future work.
 - Concurrent tickets can miss each other during dedupe (the plan’s known
   limitation); one seed ticket in a burst lacked the surge reason for this reason.
   A per-cluster advisory lock or post-hoc merge job is the documented mitigation.
@@ -185,5 +253,14 @@ Updated: 2026-11-28
   re-tune on real duplicate pairs before production use.
 - The build environment had Python 3.14 as `python3`; a Python 3.12 venv is used
   explicitly (`PYTHON ?= python3.12`).
-- Frontend Vitest is installed but there are no tests yet; `npm test` uses
-  `--passWithNoTests` until Phase 6.
+- The main frontend bundle is ~925 kB (281 kB gzip) because Recharts, GSAP and
+  the app ship together; introduce route-level `lazy()`/manual chunks if Phase 7
+  measures a user-visible cost.
+- Summaries are deliberately best-effort: no Celery retry, a per-process breaker
+  and no persisted provider error. A provider outage simply leaves the summary
+  panel empty and is visible in logs/metrics, not on the ticket.
+- The Playwright test mutates one seeded ticket’s category (billing → refund) and
+  appends an event; reseed for a pristine demo. Mobile layouts were reviewed via
+  screenshots, not an automated viewport suite.
+- The Phase 6b live check used a local Ollama model that is not part of the repo;
+  CI covers the provider code with mocks, not a live model.
