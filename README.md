@@ -99,7 +99,8 @@ generated TypeScript client types are committed at
 make web-test                    # Vitest + Testing Library
 E2E_EMAIL=admin@example.com \
 E2E_PASSWORD='change-me-please' make e2e
-make screenshots                 # Playwright captures docs/screenshots/*
+E2E_EMAIL=admin@example.com \
+E2E_PASSWORD='change-me-please' make screenshots   # docs/screenshots/*
 ```
 
 The browser flow logs in, finds a seeded ticket, overrides its category through
