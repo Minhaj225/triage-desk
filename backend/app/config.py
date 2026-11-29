@@ -52,7 +52,12 @@ class Settings(BaseSettings):
 
     llm_provider: Literal["none", "ollama", "gemini"] = "none"
     ollama_url: str = ""
+    ollama_model: str = "llama3.2"
     gemini_api_key: SecretStr = SecretStr("")
+    gemini_model: str = "gemini-2.0-flash"
+    llm_timeout_seconds: float = 60.0
+    llm_failures_before_open: int = 3
+    llm_cooldown_seconds: int = 300
 
     log_level: str = "INFO"
 

@@ -286,6 +286,22 @@ def test_task_triages_once(
     assert event_types(task_session, ticket.id).count("triaged") == 1
 
 
+def test_task_enqueues_the_optional_summary_only_after_triage(
+    task_session: Session,
+    make_ticket: Callable[..., Any],
+    fakes: SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[UUID] = []
+    monkeypatch.setattr(tasks.queue, "enqueue_summarize_ticket", calls.append)
+    ticket = billing_ticket(make_ticket)
+
+    assert tasks.process_ticket.run(str(ticket.id)) == "triaged"
+    assert tasks.process_ticket.run(str(ticket.id)) == "skipped"
+
+    assert calls == [ticket.id]
+
+
 def test_task_retries_a_transient_failure_then_succeeds(
     task_session: Session,
     make_ticket: Callable[..., Any],

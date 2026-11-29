@@ -7,7 +7,7 @@ from app.config import get_settings
 from app.db import session_scope
 from app.logging import get_logger
 from app.metrics import FAILURES_TOTAL, SLA_BREACHES_TOTAL
-from app.services import pipeline, triage
+from app.services import pipeline, summaries, triage
 from app.services import sla as sla_service
 from app.workers import queue
 
@@ -17,6 +17,7 @@ settings = get_settings()
 PROCESS_TASK_NAME = "app.workers.tasks.process_ticket"
 SWEEPER_TASK_NAME = "app.workers.tasks.sweep_stuck_tickets"
 SLA_TASK_NAME = "app.workers.tasks.scan_sla"
+SUMMARY_TASK_NAME = "app.workers.tasks.summarize_ticket"
 
 
 def _record_failure(ticket_id: UUID, exc: BaseException, attempt: int | None) -> None:
@@ -68,6 +69,10 @@ def process_ticket(self: Any, ticket_id: str) -> str:
     if result is None:
         logger.info("ticket_not_claimable", ticket_id=ticket_id)
         return "skipped"
+    if result.status in {"triaged", "assigned"}:
+        # Best effort and off the critical path: a broker or provider failure
+        # must never change the triage outcome.
+        queue.enqueue_summarize_ticket(ticket_uuid)
     return result.status
 
 
@@ -81,6 +86,22 @@ def sweep_stuck_tickets() -> int:
     if ticket_ids:
         logger.info("sweeper_requeued", count=len(ticket_ids))
     return len(ticket_ids)
+
+
+@shared_task(name=SUMMARY_TASK_NAME)
+def summarize_ticket(ticket_id: str) -> str:
+    """Generate an optional summary after triage; never retried or surfaced."""
+    try:
+        with session_scope() as db:
+            outcome = summaries.summarize_ticket(db, UUID(ticket_id))
+    except Exception as exc:
+        logger.error(
+            "ticket_summary_error",
+            ticket_id=ticket_id,
+            error_type=type(exc).__name__,
+        )
+        return "failed"
+    return outcome
 
 
 @shared_task(name=SLA_TASK_NAME)

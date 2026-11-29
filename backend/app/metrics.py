@@ -47,3 +47,10 @@ SLA_BREACHES_TOTAL = Counter(
     "Tickets flagged as past their SLA due time",
     registry=REGISTRY,
 )
+
+LLM_SUMMARIES_TOTAL = Counter(
+    "triagedesk_llm_summaries_total",
+    "Optional ticket summaries attempted by outcome",
+    ["provider", "result"],
+    registry=REGISTRY,
+)
