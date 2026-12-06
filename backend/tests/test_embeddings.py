@@ -46,16 +46,16 @@ def test_embed_empty_batch_does_not_touch_the_model() -> None:
     assert model.calls == []
 
 
-def test_model_is_loaded_once(monkeypatch: Any) -> None:
-    service = EmbeddingService("fake-model")
-    created: list[str] = []
+def test_model_is_loaded_once_with_configured_threads(monkeypatch: Any) -> None:
+    service = EmbeddingService("fake-model", threads=2)
+    created: list[tuple[str, int | None]] = []
 
-    def fake_text_embedding(model_name: str) -> FakeModel:
-        created.append(model_name)
+    def fake_text_embedding(model_name: str, threads: int | None = None) -> FakeModel:
+        created.append((model_name, threads))
         return FakeModel([[1.0]])
 
     monkeypatch.setattr("app.services.embeddings.TextEmbedding", fake_text_embedding)
     service.embed(["a"])
     service.embed(["b"])
 
-    assert created == ["fake-model"]
+    assert created == [("fake-model", 2)]

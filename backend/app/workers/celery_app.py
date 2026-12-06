@@ -20,6 +20,10 @@ celery_app.conf.update(
         "interval_start": 0,
         "interval_step": 0,
         "interval_max": 0,
+        # A SIGKILLed worker may leave a task unacknowledged in Redis. Reclaim
+        # it after three minutes instead of the one-hour default; the hard task
+        # limit is 120 s, so a healthy task cannot be redelivered early.
+        "visibility_timeout": 180,
     },
     task_acks_late=True,
     task_reject_on_worker_lost=True,

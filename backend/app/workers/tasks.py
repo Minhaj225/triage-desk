@@ -80,7 +80,7 @@ def process_ticket(self: Any, ticket_id: str) -> str:
 def sweep_stuck_tickets() -> int:
     """Re-enqueue tickets abandoned by the API or a crashed worker."""
     with session_scope() as db:
-        ticket_ids = triage.find_stuck_ticket_ids(db)
+        ticket_ids = triage.reclaim_stuck_tickets(db)
     for ticket_id in ticket_ids:
         queue.enqueue_process_ticket(ticket_id)
     if ticket_ids:

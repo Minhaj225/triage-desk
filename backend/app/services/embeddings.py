@@ -20,15 +20,16 @@ class EmbeddingService:
     cheap.
     """
 
-    def __init__(self, model_name: str) -> None:
+    def __init__(self, model_name: str, threads: int | None = None) -> None:
         self.model_name = model_name
+        self.threads = threads
         self._model: TextEmbedding | None = None
         self._lock = Lock()
 
     def _get_model(self) -> TextEmbedding:
         with self._lock:
             if self._model is None:
-                self._model = TextEmbedding(model_name=self.model_name)
+                self._model = TextEmbedding(model_name=self.model_name, threads=self.threads)
             return self._model
 
     @staticmethod
@@ -60,4 +61,5 @@ class EmbeddingService:
 @lru_cache
 def get_embedder() -> EmbeddingService:
     """Process-wide singleton; the model is heavy and must not be reloaded per call."""
-    return EmbeddingService(get_settings().embedding_model)
+    settings = get_settings()
+    return EmbeddingService(settings.embedding_model, threads=settings.embedding_threads)

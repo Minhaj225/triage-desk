@@ -5,11 +5,11 @@ pool categorises them, sets an explainable priority, detects semantic duplicates
 assigns the least-loaded qualified agent and starts an SLA clock. Agents work the
 queue from a React dashboard.
 
-**Status:** Phases 0–6b are complete. The API, worker pipeline, agent dashboard,
-admin screens, browser test and optional LLM summaries all run through Docker
-Compose. Phase 7 (load/chaos hardening) is next. Progress and known issues live in
-[PROGRESS.md](PROGRESS.md); decisions are recorded in
-[docs/DECISIONS.md](docs/DECISIONS.md).
+**Status:** Phases 0–7 are complete. The API, worker pipeline, agent dashboard,
+admin screens, browser test, optional LLM summaries, and measured load/chaos
+hardening all run through Docker Compose. Phase 8 (CI/CD, deploy, release docs) is
+next. Progress and known issues live in [PROGRESS.md](PROGRESS.md); decisions are
+recorded in [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ![TriageDesk demo](docs/screenshots/demo.gif)
 
@@ -21,7 +21,7 @@ Recharts · nginx · Docker Compose · GitHub Actions.
 
 ## Quickstart
 
-Prerequisites: Docker Engine with Compose v2, Python 3.12, Node 20+.
+Prerequisites: Docker Engine with Compose v2, Python 3.12, Node 22.12+.
 
 ```bash
 cp .env.example .env        # replace JWT_SECRET and WEBHOOK_SECRET
@@ -67,6 +67,33 @@ Compose services use the internal `db`/`redis` hosts.
 
 Screenshots and the GIF are produced from the running app (`make screenshots`);
 the mobile and dark-mode captures live in `docs/screenshots/`.
+
+## Measured results
+
+All values below are pasted from the scripts in this repo, not estimates. The
+full machine specification, method, raw output and limitations are in
+[docs/performance.md](docs/performance.md) and
+[docs/reliability.md](docs/reliability.md).
+
+| Check | Result |
+| --- | --- |
+| Ingest p95 at 30 concurrent (400 tickets) | 255 ms with 1 worker / 320 ms with 2 |
+| Submit→triaged p95 (400 tickets) | 12.10 s with 1 worker / **4.43 s with 2** |
+| Throughput | 1,537 tickets/min with 1 worker / **3,035 tickets/min with 2** |
+| Chaos, two runs (200 tickets, SIGKILL worker mid-run) | **0 lost, 0 duplicate triage events**; recovery 144–170 s |
+
+Reproduce the measurements (API keys are created and revoked by the harness):
+
+```bash
+TRIAGEDESK_ADMIN_EMAIL=admin@example.com \
+TRIAGEDESK_ADMIN_PASSWORD='change-me-please' make loadtest
+TRIAGEDESK_ADMIN_EMAIL=admin@example.com \
+TRIAGEDESK_ADMIN_PASSWORD='change-me-please' make chaos
+make audit                       # pip-audit + npm audit
+```
+
+See [docs/security.md](docs/security.md) for the dependency audit results,
+request-size limit, security headers, CORS checks and residual risks.
 
 ## Current API
 

@@ -7,7 +7,7 @@ per-test database session.
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -185,22 +185,43 @@ def record_failure(
     return True
 
 
-def find_stuck_ticket_ids(db: Session, *, now: datetime | None = None) -> list[UUID]:
-    """Pending tickets older than the intake grace period, plus stale claims."""
+def reclaim_stuck_tickets(db: Session, *, now: datetime | None = None) -> list[UUID]:
+    """Return abandoned work to `pending` and list it for re-enqueueing.
+
+    A worker killed after claiming a ticket leaves it `processing`; simply
+    re-enqueueing it would fail the `pending -> processing` CAS forever. Reset
+    stale claims in the same transaction that discovers them, then return both
+    those ids and genuinely old pending tickets (bounded per sweep).
+    """
     settings = get_settings()
     moment = now or datetime.now(UTC)
     pending_before = moment - timedelta(seconds=settings.sweeper_pending_after_seconds)
     processing_before = moment - timedelta(seconds=settings.sweeper_processing_after_seconds)
 
-    rows = db.execute(
+    stale_ids = (
         select(Ticket.id)
         .where(
-            or_(
-                (Ticket.status == "pending") & (Ticket.created_at < pending_before),
-                (Ticket.status == "processing") & (Ticket.updated_at < processing_before),
-            )
+            Ticket.status == "processing",
+            Ticket.updated_at < processing_before,
+        )
+        .order_by(Ticket.updated_at)
+        .limit(SWEEP_BATCH_SIZE)
+        .scalar_subquery()
+    )
+    reclaimed = db.execute(
+        update(Ticket)
+        .where(Ticket.id.in_(stale_ids), Ticket.status == "processing")
+        .values(status="pending", updated_at=moment)
+        .returning(Ticket.id)
+    ).all()
+    pending = db.execute(
+        select(Ticket.id)
+        .where(
+            Ticket.status == "pending",
+            Ticket.created_at < pending_before,
         )
         .order_by(Ticket.created_at)
-        .limit(SWEEP_BATCH_SIZE)
+        .limit(SWEEP_BATCH_SIZE - len(reclaimed))
     ).all()
-    return [row[0] for row in rows]
+    db.commit()
+    return [row[0] for row in reclaimed] + [row[0] for row in pending]

@@ -152,7 +152,7 @@ def test_record_failure_inserts_failed_job_and_event(
     assert event_count(db_session, ticket.id, "failed") == 1
 
 
-def test_find_stuck_tickets_uses_both_thresholds(
+def test_reclaim_stuck_tickets_resets_stale_claims_and_uses_both_thresholds(
     db_session: Session, make_ticket: Callable[..., Any]
 ) -> None:
     old_pending = make_ticket(created_at=NOW - timedelta(minutes=10))
@@ -165,9 +165,13 @@ def test_find_stuck_tickets_uses_both_thresholds(
     recent_processing = make_ticket(status="processing", created_at=NOW, updated_at=NOW)
     done = make_ticket(status="triaged", created_at=NOW - timedelta(days=1))
 
-    found = triage.find_stuck_ticket_ids(db_session, now=NOW)
+    found = triage.reclaim_stuck_tickets(db_session, now=NOW)
 
     assert set(found) == {old_pending.id, stale_processing.id}
     assert fresh_pending.id not in found
     assert recent_processing.id not in found
     assert done.id not in found
+
+    db_session.refresh(stale_processing)
+    assert stale_processing.status == "pending"
+    assert stale_processing.updated_at == NOW

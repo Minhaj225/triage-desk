@@ -5,6 +5,14 @@ from app.workers import queue
 from kombu.exceptions import OperationalError
 
 
+def test_killed_tasks_are_redelivered_within_three_minutes() -> None:
+    options = queue.celery_app.conf.broker_transport_options
+
+    assert options["visibility_timeout"] == 180
+    assert queue.celery_app.conf.task_acks_late is True
+    assert queue.celery_app.conf.task_reject_on_worker_lost is True
+
+
 def test_successful_enqueue_returns_true(monkeypatch: object) -> None:
     calls: list[tuple[str, list[str]]] = []
 

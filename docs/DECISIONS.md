@@ -399,3 +399,74 @@ without shared state (each prefork worker has its own view anyway, so a per-proc
 breaker is honest and simple); trusting a reasoning model’s raw output (leaks a
 scratchpad into the UI, as observed live); requiring Ollama for the acceptance run
 (the no-provider path is the default and must remain fully functional).
+
+## 0016 — Phase 7 measurement, worker tuning and recovery
+
+**Context.** The load/chaos tests are the project’s proof point, so invalid
+measurements are worse than no measurements. During the first run the Compose
+project was still using a nine-day-old Phase 2 stub image: tickets reached
+`triaged` in milliseconds because the worker was not running the classifier,
+embedder or assignment code. The image build had produced
+`docker.io/library/triagedesk-api:latest`, while the Podman/Docker Compose
+resolver used the older `localhost/triagedesk-api:latest`. All measurements from
+that stack were discarded, both tags were aligned, API/worker/beat were recreated
+with the current source, and the numbers were measured again.
+
+**Decision — test harness.** `scripts/load_harness.py` is shared by
+`loadtest.py` and `chaos_test.py`. It creates one short-lived API key per 100
+tickets (through an authenticated admin), submits through the real API and polls
+the host-reachable database for `triaged_at`. This keeps the production
+120 requests/minute/key limiter enabled instead of weakening it for benchmarks.
+Each key is revoked in a `finally` block; tickets use a unique run prefix and
+`--cleanup` deletes only that prefix. The load test excludes a warm-up ticket and
+reports ingest p50/p95/p99, submit-to-triaged p50/p95/p99 and tickets/minute.
+The chaos test waits for a ticket to enter `processing`, runs
+`docker compose kill worker`, restarts it, then checks every id for existence,
+terminal triage and exactly one `triaged` event.
+
+**Decision — worker tuning.** FastEmbed’s default ONNX thread count
+oversubscribed the host when two Celery processes ran concurrently. Two processes
+were slower than one (975–1,035 tickets/min, p95 18.2–19.8 s) until
+`EMBEDDING_THREADS=2` was set; the same topology then reached 2,761–3,035
+tickets/min and p95 4.43–5.11 s. The setting is exposed in config/env and defaults
+to 2. The embedding model is downloaded in the builder into
+`FASTEMBED_CACHE_PATH` and copied into the runtime image, removing a roughly
+25-second Hugging Face fetch on every worker recreation (image 662 MB → 797 MB).
+The API database pool is configurable at 10 + 20 connections: a 5 + 10 run
+measured 3,402 tickets/min versus 3,035 for 10 + 20, which is within run-to-run
+variance. The larger pool is kept for headroom, and no speedup is claimed for it.
+
+**Decision — crash recovery.** The first chaos attempt left one ticket stuck in
+`processing`. Visibility redelivery was working, but the task’s CAS only claims
+`pending`, and the old sweeper merely re-enqueued the stale processing row, so it
+could never be claimed. `triage.reclaim_stuck_tickets` now atomically resets a
+bounded batch of stale processing rows to `pending` and returns them with old
+pending tickets; the sweeper enqueues them and the normal CAS claim runs. The
+processing staleness threshold is 120 s because the task hard limit is 120 s, and
+the Celery Redis visibility timeout is 180 s (instead of one hour) so a
+SIGKILLed worker’s unacknowledged task is redelivered promptly. Two independent
+200-ticket runs then recovered with zero lost and zero duplicate triage events;
+the slowest recovered ticket took 144–170 s, versus 347 s with the old threshold.
+
+**Decision — dependency and HTTP hardening.** Phase 7 upgraded `pytest` to 9.2
+(PYSEC-2026-1845), `react-router-dom` to 7.18.7 (high-severity open
+redirect/ReDoS), and `vitest` to 5.1.2 (critical dev-server/test-runner chain);
+`npm audit` is clean. Vitest 5 requires Node 22.12, so the frontend engine and CI
+job moved to Node 22. `MAX_REQUEST_BYTES` (1 MiB) is enforced by an ASGI
+middleware with the standard error envelope, nginx enforces the same at the
+public entry point, and the API adds nosniff/frame/referrer headers. CORS remains
+an explicit allow-list; security headers and denied-origin behavior are tested.
+The web proxy now resolves `api:8000` at request time via an envsubst template
+(`NGINX_RESOLVER`, Docker default `127.0.0.11`) so recreating the API container
+does not leave nginx pointing at a stale IP.
+
+**Alternatives.** Disabling the rate limiter for load tests (would make the
+reported ingest latency unrepresentative and weaken a production control);
+sleeping through the limiter with one key (would cap throughput at 120/min and
+hide worker scaling); allowing `processing` rows to be claimed without resetting
+their state (harder to audit and risks duplicate work); leaving the stale
+threshold at 300 s (recovery took almost six minutes); leaving the model fetch at
+runtime (every crash restart would depend on Hugging Face); upgrading Node only
+in CI but not in the engine declaration (unreproducible local installs); using
+nginx’s startup DNS cache (a real 502 after API recreation, observed during
+acceptance).

@@ -14,7 +14,7 @@ HOST_DATABASE_URL ?= postgresql+psycopg://triage:triage@localhost:5432/triagedes
 HOST_REDIS_URL ?= redis://localhost:6379/0
 
 .PHONY: help install env up down migrate seed train eval test lint typecheck \
-	web-build web-test e2e screenshots check dev-api dev-worker dev-web openapi loadtest chaos
+	web-build web-test e2e screenshots check dev-api dev-worker dev-web openapi loadtest chaos audit
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -89,10 +89,12 @@ dev-worker: ## Run a Celery worker on the host
 dev-web: ## Run the frontend dev server
 	cd $(FRONTEND_DIR) && npm run dev
 
-loadtest: ## Run the ingest load test (Phase 7)
-	@echo "make loadtest is implemented in Phase 7 (scripts/loadtest.py)." >&2
-	@exit 1
+loadtest: ## Run the ingest load test; pass LOADTEST_ARGS="--count 200"
+	cd $(BACKEND_DIR) && $(BIN)/python -m scripts.loadtest $(LOADTEST_ARGS)
 
-chaos: ## Run the worker crash test (Phase 7)
-	@echo "make chaos is implemented in Phase 7 (scripts/chaos_test.py)." >&2
-	@exit 1
+chaos: ## Run the worker crash test; pass CHAOS_ARGS="--runs 2"
+	cd $(BACKEND_DIR) && $(BIN)/python -m scripts.chaos_test $(CHAOS_ARGS)
+
+audit: ## Audit Python and npm dependencies
+	cd $(BACKEND_DIR) && $(BIN)/pip-audit
+	cd $(FRONTEND_DIR) && npm audit

@@ -6,6 +6,7 @@ from app.api.health import router as health_router
 from app.config import get_settings
 from app.errors import install_error_handlers
 from app.logging import RequestIDMiddleware, setup_logging
+from app.security import BodySizeLimitMiddleware, SecurityHeadersMiddleware
 
 API_PREFIX = "/api/v1"
 
@@ -19,6 +20,8 @@ def create_app() -> FastAPI:
         version="0.1.0",
         description="Support ticket triage service",
     )
+    app.add_middleware(SecurityHeadersMiddleware)
+    app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_request_bytes)
     app.add_middleware(RequestIDMiddleware)
     app.add_middleware(
         CORSMiddleware,

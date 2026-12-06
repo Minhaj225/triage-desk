@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     environment: Literal["development", "test", "production"] = "development"
 
     database_url: str = "postgresql+psycopg://triage:triage@localhost:5432/triagedesk"
+    db_pool_size: int = 10
+    db_max_overflow: int = 20
+    db_pool_timeout: float = 30.0
     redis_url: str = "redis://localhost:6379/0"
 
     jwt_secret: SecretStr = SecretStr(_DEV_JWT_SECRET)
@@ -34,8 +37,10 @@ class Settings(BaseSettings):
 
     cors_origins: str = "http://localhost:5173,http://localhost:8080"
     rate_limit_per_minute: int = 120
+    max_request_bytes: int = Field(default=1_048_576, gt=0)
 
     embedding_model: str = "BAAI/bge-small-en-v1.5"
+    embedding_threads: int = 2
     classifier_path: str = "ml/models/classifier-v1.joblib"
     classifier_min_confidence: float = 0.39
     dedupe_threshold: float = 0.81
@@ -47,7 +52,9 @@ class Settings(BaseSettings):
     sla_p4_minutes: int = 4320
 
     sweeper_pending_after_seconds: int = 120
-    sweeper_processing_after_seconds: int = 300
+    # A healthy task cannot exceed the 120 s hard limit, so a two-minute-old
+    # processing row is definitely abandoned. Recovers much faster than 5 min.
+    sweeper_processing_after_seconds: int = 120
     max_task_retries: int = 5
 
     llm_provider: Literal["none", "ollama", "gemini"] = "none"
