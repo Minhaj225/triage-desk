@@ -85,11 +85,16 @@ full machine specification, method, raw output and limitations are in
 Reproduce the measurements (API keys are created and revoked by the harness):
 
 ```bash
+# 1 worker (set WORKER_CONCURRENCY=2 and recreate worker for the 2-worker row)
 TRIAGEDESK_ADMIN_EMAIL=admin@example.com \
-TRIAGEDESK_ADMIN_PASSWORD='change-me-please' make loadtest
+TRIAGEDESK_ADMIN_PASSWORD='change-me-please' \
+make loadtest LOADTEST_ARGS="--count 400 --concurrency 30"
+
 TRIAGEDESK_ADMIN_EMAIL=admin@example.com \
-TRIAGEDESK_ADMIN_PASSWORD='change-me-please' make chaos
-make audit                       # pip-audit + npm audit
+TRIAGEDESK_ADMIN_PASSWORD='change-me-please' \
+make chaos CHAOS_ARGS="--runs 2 --count 200"
+
+make audit                       # pip-audit + npm audit (network required)
 ```
 
 See [docs/security.md](docs/security.md) for the dependency audit results,

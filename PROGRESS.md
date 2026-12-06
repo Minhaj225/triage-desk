@@ -1,6 +1,6 @@
 # Progress
 
-Updated: 2026-11-29
+Updated: 2026-12-06
 
 ## Done
 
@@ -140,6 +140,54 @@ Updated: 2026-11-29
   - UI summary panel and timeline provider/model line; `LLM_PROVIDER=none`
     remains the default.
 
+- **Phase 7 — Hardening & proof**
+  - `scripts/load_harness.py`, `loadtest.py` and `chaos_test.py`: real async
+    ingestion, ephemeral API keys (one per 100 tickets), warm-up isolation,
+    Postgres-backed submit→triaged measurement, worker SIGKILL and exactly-once
+    event assertions.
+  - Measured 400-ticket runs: 1 worker 1,536.9 tickets/min / p95 12.10 s;
+    2 workers 3,035.4 tickets/min / p95 4.43 s. ONNX threads were bounded at 2
+    per process after two processes measured slower than one; the embedding
+    model is now baked into the runtime image.
+  - Fixed stale-claim recovery: the sweeper now atomically returns stale
+    `processing` rows to `pending` before re-enqueueing. Processing staleness is
+    120 s and Redis visibility timeout is 180 s. Two independent 200-ticket crash
+    runs recovered 200/200 with zero lost and zero duplicate triage events.
+  - Security pass: request-size middleware, API/nginx security headers, CORS
+    checks, dependency upgrades (`pytest` 9, `react-router-dom` 7, `vitest` 5),
+    clean `pip-audit`/`npm audit`, secret scan and `make audit`.
+  - nginx now resolves the API at request time through an envsubst template, so
+    an API container recreation no longer leaves the web proxy on a stale IP.
+  - Results and methods: `docs/performance.md`, `docs/reliability.md`,
+    `docs/security.md`.
+
+## Verification (2026-12-06)
+
+- `make check` green: ruff, ruff-format, mypy (`app`, `scripts`, `ml`), **253
+  pytest** tests at **94.83%**, frontend ESLint, `tsc --noEmit`, **15 Vitest**
+  tests and the production build. The main bundle is 942.7 kB (286.6 kB gzip);
+  the chunk-size warning remains.
+- **Phase 7 load acceptance.** `loadtest.py` submitted 400 real tickets at
+  concurrency 30 with four ephemeral keys; all 400 completed, no 429s:
+  one worker **1,536.9 tickets/min**, ingest p95 255.2 ms, submit→triaged p95
+  12.10 s; two workers **3,035.4 tickets/min**, ingest p95 320.3 ms,
+  submit→triaged p95 4.43 s. Full machine specs, raw output and the ONNX
+  thread comparison are in `docs/performance.md`.
+- **Phase 7 chaos acceptance.** Two independent runs killed the worker with one
+  ticket actively processing. Both returned `200/200` tickets, **0 lost, 0
+  missing triaged events, 0 duplicate triaged events**; slowest recovery was
+  144.17 s and 170.21 s. The first attempt found a real stale-claim bug, fixed
+  before these runs; details in `docs/reliability.md`.
+- **Security acceptance.** `pip-audit` and `npm audit` report no known
+  vulnerabilities after upgrades; oversized requests return the documented 413
+  envelope directly and through nginx; API/nginx security headers are present;
+  CORS denies an unlisted origin; no secrets are tracked or present in commit
+  history beyond the fake PLAN example. See `docs/security.md`.
+- **Frontend/API integration.** Playwright passed (`1 passed`, 3.3 s) after the
+  router upgrade and nginx resolver change. Recreating only the API container
+  leaves `http://localhost:8080` returning `200` for login through the proxy.
+- Commit: Phase 7 `39c3cdb`.
+
 ## Verification (2026-11-29)
 
 - `make check` green: ruff, ruff-format, mypy (`app`, `scripts`, `ml`), **244
@@ -207,7 +255,7 @@ Updated: 2026-11-29
   attempts counter was reset before the new claim.
 - Commits: Phase 0 `71e46ed`, Phase 1 `630dc38`, Phase 2 `e864d1b`, Phase 3
   `7359912`, Phase 4 `a509de9`, Phase 5 `5ebb0fa`, Phase 6 `222eaca`,
-  Phase 6b `df8b7df`.
+  Phase 6b `df8b7df`, Phase 7 `39c3cdb`.
 
 ## In progress
 
@@ -215,20 +263,20 @@ Updated: 2026-11-29
 
 ## Next
 
-- **Phase 7 — hardening and proof.** Load-test the ingest/triage path, run the
-  chaos targets for Redis/Postgres/worker failures, pre-download or bake the
-  fastembed model, aggregate worker Prometheus metrics, and record measured
-  results rather than estimates. Phase 6/6b leave no blocker for it.
+- **Phase 8 — CI/CD, deploy, docs.** Complete the GitHub Actions workflow and
+  document branch protection, attempt a free deployment or record the local
+  fallback, write `docs/architecture.md` and `docs/api.md`, finish the README
+  results/story, then tag `v1.0.0` with release notes. Phase 7 leaves no blocker.
 
 ## Known issues / notes
 
 - Prometheus counters are per process: ingest in the API, triage/failures in the
   workers, SLA breaches in beat. `GET /metrics` on the API only exposes the API
   process’s view; aggregating worker metrics (multiprocess mode or a worker
-  exporter) is deferred to the observability work in Phase 7/8.
+  exporter) is deferred to Phase 8.
 - The unfiltered `GET /tickets` ordering has no `(created_at, id)` index yet. At
-  the current size a seq scan is optimal; add the index if Phase 7 load tests show
-  it matters.
+  the current size a seq scan is optimal; the load test exercised ingest and
+  triage, not queue-list cardinality. Revisit with a larger dataset.
 - The synthetic classifier generalises poorly to novel phrasings: 60 of the 150
   varied seed tickets fell back to `other` (confidence below 0.39). This is
   expected from template-generated training data; the UI flags low confidence and
@@ -236,26 +284,44 @@ Updated: 2026-11-29
 - Concurrent tickets can miss each other during dedupe (the plan’s known
   limitation); one seed ticket in a burst lacked the surge reason for this reason.
   A per-cluster advisory lock or post-hoc merge job is the documented mitigation.
-- The fastembed ONNX model is downloaded on first worker use rather than baked
-  into the image; pre-downloading it belongs to Phase 7/8 Docker hardening.
-- Docker Desktop’s build cache filled the disk twice during image rebuilds;
-  `docker builder prune` freed it, and no images, containers or volumes were
+- The fastembed ONNX model is baked into the API/worker image (797 MB), so worker
+  recreation does not fetch from Hugging Face. Changing `EMBEDDING_MODEL` still
+  needs network access on first use.
+- The container build cache filled the disk during repeated image rebuilds;
+  unused build cache was pruned. Images, containers and volumes were not
   removed.
 - CI has not run on GitHub yet (repository has no remote configured); the workflow
   was validated locally with the same commands it runs.
 - `make seed` reruns create new duplicates because external ids are run-scoped;
   delete `tickets` with `external_id LIKE 'seed-%'` (cascades events) if a clean
   demo dataset is wanted.
-- `make loadtest` and `make chaos` intentionally exit non-zero until Phase 7.
+- A hard-killed worker can take 2–3 minutes to recover a lost task because the
+  sweeper runs every 60 s with a 120 s stale threshold. This is bounded and
+  measured, not instant; a dedicated queue-level visibility reclaim is future
+  work.
+- The load test runs on one host with one API process and one worker container.
+  The demo volume at measurement time had one active admin, so assignment had one
+  candidate; throughput is a local comparison, not a capacity guarantee.
+- The ONNX thread and database-pool settings are host-sensitive. `EMBEDDING_THREADS=2`
+  is measured on a 6-core/12-thread Ryzen; the pool comparison was within
+  variance, so no pool speedup is claimed.
+- The frontend now requires Node 22.12+ because of Vitest 5; CI and the Docker
+  builder use Node 22.
+- The acceptance environment used rootless Podman through the Docker-compatible
+  socket. A stale `localhost/triagedesk-api` tag initially masked the new image;
+  the build was tagged explicitly before measuring. Normal Docker Compose users
+  do not need that workaround.
+- The production image is 797 MB after baking the embedding model, up from
+  662 MB; this removes the roughly 25 s Hugging Face fetch on worker restart.
 - Phase 3 metrics are on synthetic data and are not real-world accuracy; this is
   stated in `docs/eval.md`, the README and decision 0010.
 - The dedupe threshold deliberately trades recall (0.500) for precision (0.968);
   re-tune on real duplicate pairs before production use.
 - The build environment had Python 3.14 as `python3`; a Python 3.12 venv is used
   explicitly (`PYTHON ?= python3.12`).
-- The main frontend bundle is ~925 kB (281 kB gzip) because Recharts, GSAP and
-  the app ship together; introduce route-level `lazy()`/manual chunks if Phase 7
-  measures a user-visible cost.
+- The main frontend bundle is ~943 kB (287 kB gzip) because Recharts, GSAP and
+  the app ship together; introduce route-level `lazy()`/manual chunks if a real
+  user measurement justifies it.
 - Summaries are deliberately best-effort: no Celery retry, a per-process breaker
   and no persisted provider error. A provider outage simply leaves the summary
   panel empty and is visible in logs/metrics, not on the ticket.
