@@ -5,6 +5,18 @@ from app.config import Settings
 from pydantic import ValidationError
 
 
+@pytest.fixture(autouse=True)
+def isolated_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep ambient CI or host variables out of the default-value assertions.
+
+    `_env_file=None` only skips `.env`; process variables still win over field
+    defaults. CI exports `ENVIRONMENT`, `JWT_SECRET` and `WEBHOOK_SECRET`, which
+    would otherwise make the development defaults untestable.
+    """
+    for field_name in Settings.model_fields:
+        monkeypatch.delenv(field_name.upper(), raising=False)
+
+
 def make_settings(**overrides: object) -> Settings:
     return Settings(_env_file=None, **overrides)  # type: ignore[arg-type]
 
