@@ -24,7 +24,8 @@ override → worker-kill recovery.
 
 **v1.0.0** is a local, zero-cost release. The deployment choice is documented in
 [docs/deploy.md](docs/deploy.md): no hosting, reproducible Compose, screenshots
-and the demo video. The architecture is in
+and the demo video; release notes are in
+[docs/release-notes.md](docs/release-notes.md). The architecture is in
 [docs/architecture.md](docs/architecture.md), the API guide in
 [docs/api.md](docs/api.md), and the decisions in
 [docs/DECISIONS.md](docs/DECISIONS.md).

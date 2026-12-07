@@ -1,6 +1,6 @@
 # Progress
 
-Updated: 2026-12-06
+Updated: 2026-12-07
 
 ## Done
 
@@ -161,7 +161,40 @@ Updated: 2026-12-06
   - Results and methods: `docs/performance.md`, `docs/reliability.md`,
     `docs/security.md`.
 
-## Verification (2026-12-06)
+- **Phase 8 — CI/CD, deploy, docs**
+  - Full GitHub Actions workflow: backend services + migration round trip +
+    `pip-audit`; frontend Node 22 lint/types/Vitest/build/`npm audit`; Compose e2e
+    with `make demo` and Playwright/Chromium; Docker image builds on PRs and GHCR
+    tags on `v*`. `actionlint` passes locally.
+  - Part 10.3 option 2 chosen: no hosting. Added a production-style Compose file
+    with only the web port published, a one-command local demo path
+    (`make up && make demo`), the 150-ticket bootstrap and local demo credentials,
+    and the documented fallback.
+  - Release docs: README rewrite, `docs/architecture.md`, `docs/api.md`,
+    `docs/deploy.md`, `docs/release-notes.md`, ADR 0017, and a 2:17 demo video with
+    a reproducible recorder.
+  - Version bumped to 1.0.0 in the API, backend package, frontend package and
+    OpenAPI; local annotated `v1.0.0` tag (GitHub remote/release pending).
+
+## Verification (2026-12-07)
+
+- `make check` green: **253 pytest**, **94.83%** coverage, 15 Vitest tests,
+  frontend lint/typecheck/build; `pre-commit run --all-files` and `actionlint`
+  pass.
+- `make audit` clean: `pip-audit` no known vulnerabilities, `npm audit` zero.
+- `make demo DEMO_COUNT=60` completed 60/60 assigned tickets; Playwright passed
+  (`1 passed`, 3.4 s) against the same stack. The demo path creates the admin and
+  API key without host Python/Node.
+- `docker compose -f docker-compose.prod.yml config --quiet` passes; the file
+  publishes only the web port and forces `ENVIRONMENT=production`.
+- A fresh 200-ticket chaos run passed after the Phase 7 fix: 200/200, 0 lost,
+  0 missing/duplicate triage events, max submit→triaged 151.11 s.
+- `docs/demo.mp4` is 136.84 s / 869,309 bytes (2:16.8) and shows the real browser
+  flow with captured seed/chaos output cards.
+- Phase 8 commit `a0eea7f`. GitHub CI, branch protection, GHCR push and a GitHub
+  release could not be exercised because this checkout has no remote; the local
+  workflow and commands were validated instead.
+
 
 - `make check` green: ruff, ruff-format, mypy (`app`, `scripts`, `ml`), **253
   pytest** tests at **94.83%**, frontend ESLint, `tsc --noEmit`, **15 Vitest**
@@ -255,7 +288,7 @@ Updated: 2026-12-06
   attempts counter was reset before the new claim.
 - Commits: Phase 0 `71e46ed`, Phase 1 `630dc38`, Phase 2 `e864d1b`, Phase 3
   `7359912`, Phase 4 `a509de9`, Phase 5 `5ebb0fa`, Phase 6 `222eaca`,
-  Phase 6b `df8b7df`, Phase 7 `39c3cdb`.
+  Phase 6b `df8b7df`, Phase 7 `39c3cdb`, Phase 8 `a0eea7f`.
 
 ## In progress
 
@@ -263,17 +296,17 @@ Updated: 2026-12-06
 
 ## Next
 
-- **Phase 8 — CI/CD, deploy, docs.** Complete the GitHub Actions workflow and
-  document branch protection, attempt a free deployment or record the local
-  fallback, write `docs/architecture.md` and `docs/api.md`, finish the README
-  results/story, then tag `v1.0.0` with release notes. Phase 7 leaves no blocker.
+- All required phases are complete. The remaining work is optional stretch:
+  the retraining loop from overrides, SSE queue updates, refresh-token rotation,
+  provisioned Grafana, or tenant/project scoping. No stretch item is required for
+  v1.0.0.
 
 ## Known issues / notes
 
 - Prometheus counters are per process: ingest in the API, triage/failures in the
   workers, SLA breaches in beat. `GET /metrics` on the API only exposes the API
   process’s view; aggregating worker metrics (multiprocess mode or a worker
-  exporter) is deferred to Phase 8.
+  exporter) is deferred to future observability work.
 - The unfiltered `GET /tickets` ordering has no `(created_at, id)` index yet. At
   the current size a seq scan is optimal; the load test exercised ingest and
   triage, not queue-list cardinality. Revisit with a larger dataset.
@@ -290,8 +323,16 @@ Updated: 2026-12-06
 - The container build cache filled the disk during repeated image rebuilds;
   unused build cache was pruned. Images, containers and volumes were not
   removed.
-- CI has not run on GitHub yet (repository has no remote configured); the workflow
-  was validated locally with the same commands it runs.
+- CI has not run on GitHub because the checkout has no remote. The four-job
+  workflow is committed and locally validated with the same commands; branch
+  protection, GHCR pushes and the GitHub release remain remote-only steps.
+- The annotated `v1.0.0` tag and `docs/release-notes.md` are local. After adding a
+  remote: `git push -u origin main --tags` and
+  `gh release create v1.0.0 --notes-file docs/release-notes.md`.
+- Part 10.3 option 2 is the release deployment: there is no hosted URL, TLS
+  termination, off-host backup or HA. `make prod-up` is a single-host topology.
+- The demo bootstrap deliberately resets the local demo admin password; never use
+  `make demo` credentials outside the local demo.
 - `make seed` reruns create new duplicates because external ids are run-scoped;
   delete `tickets` with `external_id LIKE 'seed-%'` (cascades events) if a clean
   demo dataset is wanted.
