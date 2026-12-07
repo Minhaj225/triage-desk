@@ -1,7 +1,7 @@
 {
   "name": "triagedesk-web",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,6 +12,7 @@
     "test:e2e": "playwright test",
     "generate:api": "openapi-typescript ../docs/openapi.json -o src/api/schema.ts",
     "screenshots": "node scripts/capture_demo.mjs",
+    "record:demo": "node scripts/record_demo.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

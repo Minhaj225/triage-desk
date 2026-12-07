@@ -470,3 +470,54 @@ runtime (every crash restart would depend on Hugging Face); upgrading Node only
 in CI but not in the engine declaration (unreproducible local installs); using
 nginx’s startup DNS cache (a real 502 after API recreation, observed during
 acceptance).
+
+## 0017 — Phase 8 release, CI and local deployment
+
+**Context.** Phase 8 asks for full CI, a free deployment attempt or a documented
+fallback, release docs and a `v1.0.0` tag. The checkout has no GitHub remote, and
+Part 10.3 explicitly permits option 2: ship a reproducible local Compose system,
+screenshots and a 2–3 minute demo video instead of hosted infrastructure. The
+project is zero-cost by rule, and a hosted combination of pgvector Postgres,
+Redis, a worker and beat is fragile on current free tiers.
+
+**Decision — deployment.** Choose Part 10.3 option 2. `docker-compose.prod.yml`
+is a standalone production-style topology that publishes only the web port and
+sets `ENVIRONMENT=production`; `docs/deploy.md` carries the env, backup, upgrade
+and limitation notes. No external account, domain, secret or paid service is
+required. Option 1 was not attempted because it would add a hosted service
+dependency and secret to a release that is explicitly zero-cost and local-first.
+
+**Decision — three-command demo.** The original `make seed` needed a manually
+created admin and API key, so a stranger could not reach a populated dashboard in
+three commands. `scripts/bootstrap_demo.py` runs inside the API container after
+`make up`: it resets the local demo admin, creates a fresh key, and invokes the
+existing seed path through the real API. The credentials are deliberately local
+demo credentials; production uses `create_admin.py` and never the demo password.
+This also gives CI one path that exercises migration, admin/key creation, ingest,
+worker processing and the database-backed summary.
+
+**Decision — CI.** One workflow has four jobs: backend (Postgres/Redis services,
+ruff, format, mypy, pytest coverage, pip-audit, migration up/down), frontend
+(Node 22.12, npm ci, lint, typecheck, Vitest, build, npm audit), e2e (real Compose,
+`make demo`, Playwright/Chromium) and docker (build both images on PRs; push
+tagged images to GHCR). The plan’s Node 20 line is superseded by Vitest 5’s
+Node 22.12 requirement, already recorded in 0016. Branch protection is documented
+in the README rather than configured because there is no remote.
+
+**Decision — release artefacts and limitation.** The README has badges, the
+Mermaid diagram, screenshots, three-command quickstart, script-backed results,
+API/testing/layout sections and limits. `docs/architecture.md`, `docs/api.md` and
+`docs/deploy.md` complete the documentation set. `docs/demo.mp4` is a 2:17
+recording of the real browser flow plus captured seed/chaos outputs; the recording
+script is committed. The annotated `v1.0.0` tag and `docs/release-notes.md` are
+local. A GitHub release and GHCR push are intentionally not performed without a
+configured remote; `docs/deploy.md` gives the two commands to publish once one
+exists.
+
+**Alternatives considered.** Creating a public GitHub repository and pushing
+without an explicit account target (external, hard-to-undo action not requested);
+managed free-tier Postgres/Redis/host (cost and pgvector/worker limits); keeping
+the manual seed flow (fails the three-command acceptance); recording only a GIF
+(not the requested 2–3 minute video); putting the production topology behind a
+`-f` override (would leave host DB/Redis ports published); silently treating
+local checks as GitHub CI (would fabricate a green badge).

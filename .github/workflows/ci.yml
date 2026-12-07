@@ -3,11 +3,16 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   backend:
@@ -52,6 +57,12 @@ jobs:
           cache: pip
           cache-dependency-path: backend/pyproject.toml
 
+      - name: Cache fastembed model
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/fastembed
+          key: fastembed-${{ runner.os }}-bge-small-en-v1.5
+
       - name: Install dependencies
         run: pip install -e ".[dev]"
 
@@ -64,8 +75,11 @@ jobs:
       - name: Mypy
         run: mypy app scripts ml
 
-      - name: Tests
+      - name: Tests and coverage
         run: pytest
+
+      - name: Dependency audit
+        run: pip-audit
 
       - name: Migration up and down
         env:
@@ -85,7 +99,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "22.12"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
@@ -103,3 +117,100 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Dependency audit
+        run: npm audit --audit-level=high
+
+  e2e:
+    # Main and pull requests; keep tags focused on the image release job.
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.12"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Start the real Compose stack
+        run: |
+          cp .env.example .env
+          docker compose up -d --build
+
+      - name: Migrate, create demo login/key and seed
+        env:
+          DEMO_ADMIN_EMAIL: admin@example.com
+          DEMO_ADMIN_PASSWORD: ci-demo-password-123456
+        run: make demo DEMO_COUNT=60
+
+      - name: Playwright flow
+        working-directory: frontend
+        env:
+          E2E_EMAIL: admin@example.com
+          E2E_PASSWORD: ci-demo-password-123456
+          E2E_CHANNEL: chromium
+        run: npm run test:e2e
+
+      - name: Compose logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail=200
+
+      - name: Stop Compose
+        if: always()
+        run: docker compose down -v
+
+  docker:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - component: api
+            context: ./backend
+          - component: web
+            context: ./frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}/${{ matrix.component }}
+          tags: |
+            type=ref,event=tag
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+
+      - name: Log in to GHCR
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          push: ${{ startsWith(github.ref, 'refs/tags/v') }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

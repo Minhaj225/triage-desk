@@ -17,7 +17,7 @@ def create_app() -> FastAPI:
 
     app = FastAPI(
         title="TriageDesk API",
-        version="0.1.0",
+        version="1.0.0",
         description="Support ticket triage service",
     )
     app.add_middleware(SecurityHeadersMiddleware)

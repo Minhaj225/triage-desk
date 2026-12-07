@@ -7,14 +7,18 @@ FRONTEND_DIR := frontend
 VENV := $(CURDIR)/$(BACKEND_DIR)/.venv
 BIN := $(VENV)/bin
 PYTHON ?= python3.12
+DEMO_ADMIN_EMAIL ?= admin@example.com
+DEMO_ADMIN_PASSWORD ?= triagedesk-demo-123456
+DEMO_COUNT ?= 150
 
 # Host-side commands reach services through published ports. Containers get
 # their own DATABASE_URL/REDIS_URL from Compose in later phases.
 HOST_DATABASE_URL ?= postgresql+psycopg://triage:triage@localhost:5432/triagedesk
 HOST_REDIS_URL ?= redis://localhost:6379/0
 
-.PHONY: help install env up down migrate seed train eval test lint typecheck \
-	web-build web-test e2e screenshots check dev-api dev-worker dev-web openapi loadtest chaos audit
+.PHONY: help install env up down demo migrate seed train eval test lint typecheck \
+	web-build web-test e2e screenshots check dev-api dev-worker dev-web openapi loadtest chaos audit \
+	prod-up prod-down prod-migrate
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -35,6 +39,26 @@ up: ## Build and start the full local stack (db, redis, api, worker, beat, web)
 
 down: ## Stop and remove the Compose services
 	$(COMPOSE) down
+
+demo: ## One-command demo: migrate, create admin/key and seed through the API
+	@echo "waiting for the API health endpoint..."
+	@for i in $$(seq 1 60); do \
+		$(COMPOSE) exec -T api python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')" >/dev/null 2>&1 && break; \
+		sleep 2; \
+	done
+	$(COMPOSE) exec -T api alembic upgrade head
+	$(COMPOSE) exec -T -e DEMO_ADMIN_EMAIL="$(DEMO_ADMIN_EMAIL)" \
+		-e DEMO_ADMIN_PASSWORD="$(DEMO_ADMIN_PASSWORD)" \
+		api python scripts/bootstrap_demo.py --count "$(DEMO_COUNT)"
+
+prod-up: ## Build and start the production Compose topology (web only published)
+	$(COMPOSE) -f docker-compose.prod.yml up -d --build
+
+prod-down: ## Stop the production Compose topology
+	$(COMPOSE) -f docker-compose.prod.yml down
+
+prod-migrate: ## Apply migrations inside the production API container
+	$(COMPOSE) -f docker-compose.prod.yml exec -T api alembic upgrade head
 
 migrate: ## Apply Alembic migrations to the host-reachable database
 	cd $(BACKEND_DIR) && DATABASE_URL="$(HOST_DATABASE_URL)" $(BIN)/alembic upgrade head
