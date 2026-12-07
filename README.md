@@ -13,7 +13,7 @@ Agents work the queue from a React dashboard.
 
 ![TriageDesk demo](docs/screenshots/demo.gif)
 
-[Watch the 2:17 demo video](docs/demo.mp4) — seed → dashboard → category
+seed → dashboard → category
 override → worker-kill recovery.
 
 ![Queue](docs/screenshots/queue-light.png)
