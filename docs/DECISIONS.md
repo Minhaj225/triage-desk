@@ -1,7 +1,7 @@
 # Decisions
 
 ADR-style log. Each entry records context, the decision and the alternatives
-considered. Ambiguities in `PLAN.html` are resolved here.
+considered. Ambiguities in the original build plan are resolved here.
 
 ## 0001 — Scaffold and tool versions
 

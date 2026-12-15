@@ -27,13 +27,25 @@ frontend/test-results/
 # Tool caches
 .cache/
 .fastembed_cache/
+*.tsbuildinfo
 
 # Editors / OS
 .idea/
 .vscode/
 .DS_Store
+Thumbs.db
+*.swp
+*~
 
 # Local artefacts
 *.log
 
+# AI agent / assistant working files
 .freebuff
+.claude/settings.local.json
+PLAN.html
+PROGRESS.md
+
+# Generated launch video (uploaded to GitHub as an attachment, not committed)
+brag-output/
+brag-output-*/

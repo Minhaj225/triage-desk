@@ -104,7 +104,7 @@ command; do not hand-edit them.
 ## Data source (read this first)
 
 The model is trained on the **synthetic generator** in `ml/prepare_data.py`
-(Option B in `PLAN.html` Part 6.3). The Bitext dataset was verified but not used:
+(the synthetic option in the build plan). The Bitext dataset was verified but not used:
 its 27 intents have no clean source labels for `outage`, `bug_report`,
 `feature_request` or `how_to` (see `ml/taxonomy.py` and decision 0010 in
 `docs/DECISIONS.md`). **These metrics are therefore not real-world accuracy.**

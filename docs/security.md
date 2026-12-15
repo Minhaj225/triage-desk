@@ -97,7 +97,7 @@ envelope. The existing error handlers were reviewed as part of this pass.
 
 No `.env` file is tracked. A scan of the current tree and all commit patches for
 API-key, Google-key and private-key patterns found only the deliberately fake
-`PLAN.html` example `td_live_ab12cd34_xxxxxxxx...`. `.env.example` contains only
+build-plan example `td_live_ab12cd34_xxxxxxxx...`. `.env.example` contains only
 insecure development placeholders and blank optional keys. Docker build contexts
 exclude `.env`.
 

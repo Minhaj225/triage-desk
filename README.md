@@ -1,5 +1,21 @@
 # TriageDesk
 
+## ▶ Watch it in 22 seconds
+
+
+*TriageDesk turns a pile of unranked support tickets into a queue ordered by
+what burns first: each ticket is classified, ranked with its reasons, deduped
+and assigned before an agent opens it. Sound on.*
+
+| Time | What you're seeing |
+| --- | --- |
+| 0:00 | 150 tickets arrive through the API, all unranked: which one is on fire? |
+| 0:03 | TriageDesk: every ticket classified, ranked, deduped and assigned. |
+| 0:06 | One ticket triaged live: category scores, P1 priority with its three reasons, a 91.3% duplicate match, an owner and an SLA clock. |
+| 0:11 | The queue triages itself and reorders so P1s rise to the top. |
+| 0:15 | Chaos test: a worker is SIGKILLed mid-run, and 0 tickets are lost. |
+| 0:18 | Local-first, no external AI required: `make up && make demo`. |
+
 An async support-ticket triage service: API and signed-webhook intake feed a
 Celery pipeline that classifies, prioritises with reasons, finds semantic
 duplicates, assigns the least-loaded qualified agent and starts an SLA clock.
