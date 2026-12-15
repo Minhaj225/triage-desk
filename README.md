@@ -2,6 +2,7 @@
 
 ## ▶ Watch it in 22 seconds
 
+https://github.com/user-attachments/assets/ef85fbe0-3eec-41a3-b7d8-45577a852432
 
 *TriageDesk turns a pile of unranked support tickets into a queue ordered by
 what burns first: each ticket is classified, ranked with its reasons, deduped
